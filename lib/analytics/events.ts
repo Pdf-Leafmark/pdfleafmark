@@ -1,0 +1,91 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * Analytics events for the tools (AGENTS.md > Hard rules 4). Pure, no DOM, no provider code.
+ *
+ * Every value an event can carry comes from a fixed list below: tool slugs, actions, coarse
+ * count buckets and failure categories. There is no free-text field, so a file name, page
+ * text or anything else from a document cannot end up in analytics.
+ *
+ * Sending is done by lib/analytics/track.ts, the only file that knows which provider is used.
+ */
+
+/** Tools that report usage. Add a tool's slug here when its route goes live. */
+export const TRACKED_TOOLS = ["merge-pdf"] as const;
+export type ToolSlug = (typeof TRACKED_TOOLS)[number];
+
+export const TOOL_ACTIONS = ["started", "completed", "failed", "cancelled", "downloaded"] as const;
+export type ToolAction = (typeof TOOL_ACTIONS)[number];
+
+export const FILE_COUNT_BUCKETS = ["1", "2", "3-5", "6-10", "11+"] as const;
+export type FileCountBucket = (typeof FILE_COUNT_BUCKETS)[number];
+
+export const PAGE_COUNT_BUCKETS = ["1-10", "11-50", "51-200", "201+"] as const;
+export type PageCountBucket = (typeof PAGE_COUNT_BUCKETS)[number];
+
+/** Why a run failed, as a category. Never an error message: those can contain file names. */
+export const FAILURE_REASONS = [
+  "empty",
+  "encrypted",
+  "invalid",
+  "memory",
+  "worker",
+  "timeout",
+  "load",
+  "unknown",
+] as const;
+export type FailureReason = (typeof FAILURE_REASONS)[number];
+
+/** The only keys an event's data may have. */
+export const EVENT_DATA_KEYS = ["tool", "files", "pages", "reason"] as const;
+
+export interface ToolEventData {
+  tool: ToolSlug;
+  files?: FileCountBucket;
+  pages?: PageCountBucket;
+  reason?: FailureReason;
+}
+
+export interface ToolEvent {
+  /** e.g. "merge-pdf-completed". At most 50 characters (Umami's limit). */
+  name: string;
+  data: ToolEventData;
+}
+
+/** Counts of 0 or less are reported as "1": a run always has at least one file. */
+export function fileCountBucket(count: number): FileCountBucket {
+  if (count <= 1) return "1";
+  if (count === 2) return "2";
+  if (count <= 5) return "3-5";
+  if (count <= 10) return "6-10";
+  return "11+";
+}
+
+export function pageCountBucket(count: number): PageCountBucket {
+  if (count <= 10) return "1-10";
+  if (count <= 50) return "11-50";
+  if (count <= 200) return "51-200";
+  return "201+";
+}
+
+/** Maps any failure code to a known category, so an unexpected value never reaches analytics. */
+export function failureReason(reason: string): FailureReason {
+  return (FAILURE_REASONS as readonly string[]).includes(reason) ? (reason as FailureReason) : "unknown";
+}
+
+export interface ToolEventCounts {
+  /** Number of input files. */
+  files?: number;
+  /** Number of pages in the result. */
+  pages?: number;
+  /** Failure code, for "failed" events. */
+  reason?: string;
+}
+
+/** Builds an event from raw counts, turning them into buckets. */
+export function toolEvent(tool: ToolSlug, action: ToolAction, counts: ToolEventCounts = {}): ToolEvent {
+  const data: ToolEventData = { tool };
+  if (counts.files !== undefined) data.files = fileCountBucket(counts.files);
+  if (counts.pages !== undefined) data.pages = pageCountBucket(counts.pages);
+  if (counts.reason !== undefined) data.reason = failureReason(counts.reason);
+  return { name: `${tool}-${action}`, data };
+}

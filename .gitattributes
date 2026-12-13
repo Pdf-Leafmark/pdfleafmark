@@ -1,0 +1,11 @@
+# Normalize all text files to LF, in the repo and in the working tree, on every OS.
+* text=auto eol=lf
+
+# Binary files: never convert.
+*.png    binary
+*.ico    binary
+*.jpg    binary
+*.pdf    binary
+*.wasm   binary
+*.woff   binary
+*.woff2  binary

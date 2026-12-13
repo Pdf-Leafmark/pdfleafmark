@@ -1,0 +1,6 @@
+Contact: mailto:contact@pdfleafmark.com
+Contact: https://github.com/Pdf-Leafmark/pdfleafmark/security/advisories/new
+Expires: 2027-12-07T00:00:00.000Z
+Preferred-Languages: en
+Canonical: https://pdfleafmark.com/.well-known/security.txt
+Policy: https://github.com/Pdf-Leafmark/pdfleafmark/blob/main/SECURITY.md

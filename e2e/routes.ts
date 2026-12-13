@@ -1,0 +1,7 @@
+/** Every prerendered route and its expected h1. Add each new tool page here. */
+export const ROUTES = [
+  { path: "/", h1: "PDF tools that never send your files anywhere" },
+  { path: "/privacy/", h1: "Privacy" },
+  { path: "/verify/", h1: "Check that your files stay on your device" },
+  { path: "/merge-pdf/", h1: "Merge PDF files" },
+] as const;

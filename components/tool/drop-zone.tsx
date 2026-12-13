@@ -1,0 +1,109 @@
+"use client";
+
+import { useId, useRef, useState, type DragEvent } from "react";
+import { FilePlus2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
+interface DropZoneProps {
+  onFiles: (files: File[]) => void;
+  /** Text on the main button, e.g. "Select PDF files". */
+  buttonLabel: string;
+  multiple?: boolean;
+  /** Compact version shown above a list of files that were already added. */
+  compact?: boolean;
+}
+
+/**
+ * Large drop target backed by a real <input type="file">, so it works with mouse, touch,
+ * keyboard and screen readers. Files are only read in the browser.
+ */
+export function DropZone({ onFiles, buttonLabel, multiple = true, compact = false }: DropZoneProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const hintId = useId();
+  const [dragging, setDragging] = useState(false);
+
+  function handleDrop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    setDragging(false);
+    const files = Array.from(event.dataTransfer.files);
+    if (files.length > 0) onFiles(files);
+  }
+
+  if (compact) {
+    return (
+      <div
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={handleDrop}
+        className={cn(
+          "flex flex-col items-center justify-between gap-3 rounded-lg border border-dashed p-4 sm:flex-row",
+          dragging && "border-primary bg-primary/5",
+        )}
+      >
+        <p className="text-sm text-muted-foreground">Drop more PDFs here, or</p>
+        <Button variant="outline" onClick={() => inputRef.current?.click()}>
+          <FilePlus2 aria-hidden="true" />
+          Add more files
+        </Button>
+        <HiddenInput inputRef={inputRef} multiple={multiple} onFiles={onFiles} />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      onDragOver={(e) => {
+        e.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={handleDrop}
+      className={cn(
+        "flex min-h-72 flex-col items-center justify-center gap-4 rounded-xl border-2 border-dashed bg-card px-6 py-12 text-center transition-colors",
+        dragging ? "border-primary bg-primary/5" : "border-border",
+      )}
+    >
+      <FilePlus2 className="size-10 text-muted-foreground" aria-hidden="true" />
+      <Button size="lg" onClick={() => inputRef.current?.click()} aria-describedby={hintId}>
+        {buttonLabel}
+      </Button>
+      <p id={hintId} className="text-sm text-muted-foreground">
+        or drop PDF files here
+      </p>
+      <HiddenInput inputRef={inputRef} multiple={multiple} onFiles={onFiles} />
+    </div>
+  );
+}
+
+function HiddenInput({
+  inputRef,
+  multiple,
+  onFiles,
+}: {
+  inputRef: React.RefObject<HTMLInputElement | null>;
+  multiple: boolean;
+  onFiles: (files: File[]) => void;
+}) {
+  return (
+    <input
+      ref={inputRef}
+      type="file"
+      accept="application/pdf,.pdf"
+      multiple={multiple}
+      // Visible buttons open this input, so keep it out of the tab order.
+      tabIndex={-1}
+      aria-hidden="true"
+      className="sr-only"
+      onChange={(e) => {
+        const files = Array.from(e.target.files ?? []);
+        // Reset so choosing the same file again still fires a change event.
+        e.target.value = "";
+        if (files.length > 0) onFiles(files);
+      }}
+    />
+  );
+}

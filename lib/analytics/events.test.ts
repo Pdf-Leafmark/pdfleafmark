@@ -1,0 +1,103 @@
+import { describe, expect, it } from "vitest";
+import { TOOLS } from "@/lib/tools";
+import {
+  EVENT_DATA_KEYS,
+  FAILURE_REASONS,
+  FILE_COUNT_BUCKETS,
+  PAGE_COUNT_BUCKETS,
+  TOOL_ACTIONS,
+  TRACKED_TOOLS,
+  failureReason,
+  fileCountBucket,
+  pageCountBucket,
+  toolEvent,
+} from "./events";
+
+describe("fileCountBucket", () => {
+  it.each([
+    [0, "1"],
+    [1, "1"],
+    [2, "2"],
+    [3, "3-5"],
+    [5, "3-5"],
+    [6, "6-10"],
+    [10, "6-10"],
+    [11, "11+"],
+    [500, "11+"],
+  ])("%i files -> %s", (n, bucket) => {
+    expect(fileCountBucket(n)).toBe(bucket);
+  });
+});
+
+describe("pageCountBucket", () => {
+  it.each([
+    [0, "1-10"],
+    [1, "1-10"],
+    [10, "1-10"],
+    [11, "11-50"],
+    [50, "11-50"],
+    [51, "51-200"],
+    [200, "51-200"],
+    [201, "201+"],
+    [100000, "201+"],
+  ])("%i pages -> %s", (n, bucket) => {
+    expect(pageCountBucket(n)).toBe(bucket);
+  });
+});
+
+describe("failureReason", () => {
+  it("keeps known categories", () => {
+    for (const reason of FAILURE_REASONS) expect(failureReason(reason)).toBe(reason);
+  });
+
+  it("maps anything else to unknown, so free text never reaches analytics", () => {
+    expect(failureReason("cancelled")).toBe("unknown");
+    expect(failureReason("secret-report.pdf is damaged")).toBe("unknown");
+    expect(failureReason("")).toBe("unknown");
+  });
+});
+
+describe("toolEvent", () => {
+  it("builds a named event with bucketed counts", () => {
+    expect(toolEvent("merge-pdf", "completed", { files: 3, pages: 42 })).toEqual({
+      name: "merge-pdf-completed",
+      data: { tool: "merge-pdf", files: "3-5", pages: "11-50" },
+    });
+  });
+
+  it("includes only the counts it is given", () => {
+    expect(toolEvent("merge-pdf", "started", { files: 2 }).data).toEqual({ tool: "merge-pdf", files: "2" });
+    expect(toolEvent("merge-pdf", "cancelled").data).toEqual({ tool: "merge-pdf" });
+  });
+
+  it("sends a failure category, not the raw value", () => {
+    expect(toolEvent("merge-pdf", "failed", { files: 2, reason: "timeout" }).data.reason).toBe("timeout");
+    expect(toolEvent("merge-pdf", "failed", { reason: "a.pdf: bad xref" }).data.reason).toBe("unknown");
+  });
+
+  it("keeps every value inside the allowed lists and names within 50 characters", () => {
+    const allowed = new Set<string>([
+      ...TRACKED_TOOLS,
+      ...FILE_COUNT_BUCKETS,
+      ...PAGE_COUNT_BUCKETS,
+      ...FAILURE_REASONS,
+    ]);
+    for (const tool of TRACKED_TOOLS) {
+      for (const action of TOOL_ACTIONS) {
+        const event = toolEvent(tool, action, { files: 7, pages: 300, reason: "invalid" });
+        expect(event.name.length).toBeLessThanOrEqual(50);
+        for (const [key, value] of Object.entries(event.data)) {
+          expect(EVENT_DATA_KEYS).toContain(key);
+          expect(allowed.has(value)).toBe(true);
+        }
+      }
+    }
+  });
+});
+
+describe("TRACKED_TOOLS", () => {
+  it("lists every available tool, so new tools are not forgotten", () => {
+    const available = TOOLS.filter((t) => t.available).map((t) => t.slug);
+    expect([...TRACKED_TOOLS].sort()).toEqual(available.sort());
+  });
+});

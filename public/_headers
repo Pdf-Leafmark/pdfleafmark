@@ -1,0 +1,21 @@
+# Cloudflare Pages headers. See AGENTS.md > Security.
+#
+# The CSP backs up the promise that files never leave the browser:
+#   connect-src 'self' https://gateway.umami.is
+#                            no fetch/XHR/WebSocket/beacon to other origins, except Umami Cloud's event
+#                            endpoint (anonymous pageviews and tool events, see /privacy/). The tracker script
+#                            itself is self-hosted (public/analytics/), so script-src stays 'self'.
+#   worker-src 'self' blob:  PDF work runs in Web Workers, some libraries start them from blob: URLs
+#   'wasm-unsafe-eval'       lets same-origin WASM compile (OCR, compression later). This is NOT 'unsafe-eval'.
+#   img-src blob: data:      page thumbnails are rendered to blob:/data: URLs
+#   {{INLINE_SCRIPT_HASHES}} is filled in after `next build` by scripts/csp-hashes.mjs with sha256
+#                            hashes of the inline scripts Next.js emits. A static site cannot use nonces,
+#                            and we do not use 'unsafe-inline'. That script also adds one rule per page
+#                            below, so each page's policy lists only its own hashes.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' {{INLINE_SCRIPT_HASHES}}; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://gateway.umami.is; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=(), interest-cohort=()
+  Cross-Origin-Opener-Policy: same-origin
+  X-Frame-Options: DENY

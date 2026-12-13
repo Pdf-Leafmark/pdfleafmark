@@ -1,0 +1,61 @@
+/** Minimal shape of a selected file, so this module works without the DOM `File` type in tests. */
+export interface FileLike {
+  name: string;
+  type: string;
+}
+
+/**
+ * Cheap first check that a selected file looks like a PDF, based on its MIME type or extension.
+ * The real check happens when the file is parsed; this only catches obvious mistakes early.
+ */
+export function looksLikePdf(file: FileLike): boolean {
+  return file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+}
+
+/** Splits files into the ones that look like PDFs and the ones that do not. */
+export function partitionPdfFiles<T extends FileLike>(files: readonly T[]): { pdfs: T[]; rejected: T[] } {
+  const pdfs: T[] = [];
+  const rejected: T[] = [];
+  for (const file of files) (looksLikePdf(file) ? pdfs : rejected).push(file);
+  return { pdfs, rejected };
+}
+
+/** Returns a copy of `items` with the item at `from` moved to `to`. Out-of-range moves return an unchanged copy. */
+export function moveItem<T>(items: readonly T[], from: number, to: number): T[] {
+  const copy = [...items];
+  if (from < 0 || from >= copy.length || to < 0 || to >= copy.length || from === to) return copy;
+  const [item] = copy.splice(from, 1);
+  copy.splice(to, 0, item);
+  return copy;
+}
+
+/**
+ * Most bytes the merge tool accepts in total. pdf-lib holds the inputs, its object model and
+ * the output in memory at once, so the real peak is a few times this. 300 MB keeps that within
+ * what phones and Safari allow a tab (AGENTS.md: be honest about browser limits).
+ */
+export const MAX_MERGE_BYTES = 300 * 1024 * 1024;
+
+/**
+ * Splits newly selected files into those that fit under `limit` together with `usedBytes`
+ * already selected, and those that do not. Files are taken in order; once one does not fit,
+ * later ones are still tried, so a small file after a huge one is still accepted.
+ */
+export function partitionBySizeLimit<T extends { size: number }>(
+  files: readonly T[],
+  usedBytes: number,
+  limit: number,
+): { fits: T[]; tooBig: T[] } {
+  const fits: T[] = [];
+  const tooBig: T[] = [];
+  let total = usedBytes;
+  for (const file of files) {
+    if (total + file.size <= limit) {
+      fits.push(file);
+      total += file.size;
+    } else {
+      tooBig.push(file);
+    }
+  }
+  return { fits, tooBig };
+}
