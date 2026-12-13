@@ -13,6 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # "check" is a required status check in .github/rulesets/protect-main.json; rename both together.
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 20
