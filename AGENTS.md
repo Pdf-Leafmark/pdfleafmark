@@ -213,7 +213,8 @@ The core promise is that files never leave the browser. The biggest threat is th
 ### Accounts and process
 
 - Require 2FA (authenticator app or hardware key, not SMS) on GitHub, Cloudflare, the domain registrar, and the analytics account.
-- Protect the main branch: no direct pushes, and require passing checks (lint, type-check, unit tests, E2E, privacy test) before merging.
+- Protect the main branch: no direct pushes, and require passing checks (lint, type-check, unit tests, E2E, privacy test, DCO sign-off) before merging.
+- **Every commit must be verified:** cryptographically signed (GPG, SSH, or S/MIME) with a key registered on the author's GitHub account, so GitHub shows it as "Verified". The `required_signatures` rule in `.github/rulesets/protect-main.json` and `protect-dev.json` enforces this, so unsigned commits cannot reach `main` or `dev`. Do not remove that rule.
 - Never commit secrets, API keys, or tokens. Use Cloudflare environment variables for anything sensitive (there should be very little).
 - Publish `/.well-known/security.txt` and a plain `/privacy` or `/security` page describing what is and is not collected, and how to report a vulnerability.
 
@@ -255,8 +256,9 @@ The code is open so that anyone can confirm that no files are uploaded. AGPL kee
 
 ### Contributions
 
-- Commits must be signed off under the Developer Certificate of Origin (`git commit -s`). Contributors also grant the maintainer the right to relicense their contribution, which allows dual licensing (see `CONTRIBUTING.md`). Do not merge contributions that lack a sign-off.
+- **Every commit must include a `Signed-off-by:` line** under the Developer Certificate of Origin (`git commit -s`), and its email must match the commit author. The `dco` job in `.github/workflows/ci.yml` checks every commit in a pull request and is a required status check in both rulesets, so commits without a sign-off cannot reach `main` or `dev`. The only exemptions are commits GitHub itself creates without a sign-off: merge commits from the "Merge pull request" button and Dependabot commits. Do not remove or loosen that check. Contributors also grant the maintainer the right to relicense their contribution, which allows dual licensing (see `CONTRIBUTING.md`). Do not merge contributions that lack a sign-off.
 - Agents must never add `Signed-off-by` lines. A human reviews the diff and commits with `git commit -s` under their own identity.
+- Every commit must also be cryptographically signed so GitHub marks it "Verified" (see Accounts and process). The sign-off (`-s`) and the signature (`-S`, or `commit.gpgsign = true`) are separate things, and both are required. Agents must never sign commits with someone else's key or turn signing off (`--no-gpg-sign`, `-c commit.gpgsign=false`).
 
 ### Trademarks
 

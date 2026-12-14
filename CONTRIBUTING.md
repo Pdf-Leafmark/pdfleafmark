@@ -22,7 +22,16 @@ Every commit must be signed off, which states that you agree to the [Developer C
 Signed-off-by: Your Name <your.email@example.com>
 ```
 
-Use your real name and an email you control. Pull requests with unsigned commits cannot be merged.
+Use your real name and an email you control, and the same email as the commit author. Every commit needs a sign-off, including merge commits you make yourself. Merge commits that GitHub's "Merge pull request" button creates are exempt. A required CI check (`dco`) checks every commit in a pull request, so a pull request with a commit that lacks a sign-off cannot be merged. To fix one, run `git commit --amend -s` for the last commit, or `git rebase --signoff <base>` for several, then force-push your branch.
+
+### Verified (signed) commits
+
+Every commit must also be **cryptographically signed** so GitHub shows it as "Verified". This is not the same as the sign-off above: the sign-off is a line of text, and the signature proves the commit came from you. Both are required.
+
+1. Set up a GPG, SSH, or S/MIME signing key and add it to your GitHub account (see GitHub's guide "Signing commits").
+2. Sign every commit, for example with `git config commit.gpgsign true`, or use `git commit -S -s`.
+
+The `main` and `dev` branches require signed commits, so a pull request with unverified commits cannot be merged.
 
 ## Ground rules (privacy first)
 
@@ -58,7 +67,7 @@ Please also check that the package has no unexpected install scripts, and mentio
 
 1. Fork the repository and create a branch from `main` (for example `fix/merge-page-order`).
 2. Install dependencies with the package manager the project uses (see the `packageManager` field in `package.json`), using the lockfile. Do not mix package managers.
-3. Make your change in small, focused commits, each signed off with `git commit -s`.
+3. Make your change in small, focused commits, each signed off and signed (`git commit -S -s`).
 4. Add or update tests (see the **Testing** section of [AGENTS.md](AGENTS.md)). Bug fixes should start with a test that reproduces the problem.
 5. Before opening a pull request, make sure these pass locally:
    - lint and type-check
@@ -77,6 +86,7 @@ Please also check that the package has no unexpected install scripts, and mentio
 ## Pull request checklist
 
 - [ ] Commits are signed off (`Signed-off-by:` line)
+- [ ] Commits are signed and show as "Verified" on GitHub
 - [ ] No network request carries file data, and the privacy test passes
 - [ ] No new third-party scripts, CDN URLs, trackers, or server-side code
 - [ ] No file data, file names, or passwords are stored or logged
