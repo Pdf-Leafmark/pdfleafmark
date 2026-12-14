@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
 
 permissions:
@@ -13,7 +13,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # "check" is a required status check in .github/rulesets/protect-main.json; rename both together.
+  # "check" is a required status check in .github/rulesets/protect-main.json and
+  # protect-dev.json; rename all of them together.
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 20
