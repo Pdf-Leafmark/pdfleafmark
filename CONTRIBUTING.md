@@ -22,7 +22,7 @@ Every commit must be signed off, which states that you agree to the [Developer C
 Signed-off-by: Your Name <your.email@example.com>
 ```
 
-Use your real name and an email you control, and the same email as the commit author. Every commit needs a sign-off, merge commits included. A required CI check (`dco`) checks every commit in a pull request, so a pull request with a commit that lacks a sign-off cannot be merged. To fix one, run `git commit --amend -s` for the last commit, or `git rebase --signoff <base>` for several, then force-push your branch.
+Use your real name and an email you control, and the same email as the commit author. Every commit needs a sign-off, including merge commits you make yourself. Merge commits that GitHub's "Merge pull request" button creates are exempt. A required CI check (`dco`) checks every commit in a pull request, so a pull request with a commit that lacks a sign-off cannot be merged. To fix one, run `git commit --amend -s` for the last commit, or `git rebase --signoff <base>` for several, then force-push your branch.
 
 ### Verified (signed) commits
 
