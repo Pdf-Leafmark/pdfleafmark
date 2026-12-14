@@ -42,3 +42,32 @@ jobs:
           name: playwright-report
           path: playwright-report/
           retention-days: 14
+
+  # "dco" is a required status check in .github/rulesets/protect-main.json and
+  # protect-dev.json; rename all of them together.
+  # Every commit in a pull request must carry a Signed-off-by trailer whose email
+  # matches the commit author (Developer Certificate of Origin, see CONTRIBUTING.md).
+  dco:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Check every commit is signed off
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          missing=0
+          for sha in $(git rev-list "$BASE_SHA..$HEAD_SHA"); do
+            email=$(git log -1 --format=%ae "$sha")
+            if ! git log -1 --format='%(trailers:key=Signed-off-by,valueonly)' "$sha" | grep -qiF "<$email>"; then
+              echo "::error::Commit $sha has no Signed-off-by line matching its author <$email>. Add one with 'git commit --amend -s' or 'git rebase --signoff $BASE_SHA'."
+              missing=1
+            fi
+          done
+          exit $missing
