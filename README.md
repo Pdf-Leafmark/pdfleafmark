@@ -32,7 +32,7 @@ The footer of the live site shows the commit hash of the deployed build, so you 
 Planned tools (checked items are implemented):
 
 - [x] Merge PDFs
-- [ ] Split PDFs
+- [x] Split PDFs
 - [ ] Reorder, rotate, and remove pages
 - [ ] Extract text
 - [ ] Watermark and annotate
@@ -46,6 +46,7 @@ Planned tools (checked items are implemented):
 - React 19, TypeScript, [Tailwind CSS](https://tailwindcss.com/) 4, [shadcn/ui](https://ui.shadcn.com/) (Radix), [dnd-kit](https://dndkit.com/), [lucide-react](https://lucide.dev/)
 - [`pdf-lib`](https://pdf-lib.js.org/) for creating and modifying PDFs
 - [`pdfjs-dist`](https://mozilla.github.io/pdf.js/) (pdf.js) for rendering and text extraction
+- [`fflate`](https://github.com/101arrowz/fflate) for building ZIP files of split PDFs
 - [Vitest](https://vitest.dev/) for unit tests and [Playwright](https://playwright.dev/) for end-to-end tests
 - [Cloudflare Pages](https://pages.cloudflare.com/) for hosting static files
 - [pnpm](https://pnpm.io/) as the package manager

@@ -7,6 +7,7 @@
  * structure are not carried over.
  */
 import { PDFDocument } from "pdf-lib";
+import { loadSourcePdf } from "./load";
 
 export type MergeFailure =
   /** No input files. */
@@ -65,23 +66,7 @@ export async function mergePdfs(inputs: readonly Uint8Array[], { onProgress }: M
 }
 
 async function loadSource(bytes: Uint8Array, index: number): Promise<PDFDocument> {
-  let doc: PDFDocument;
-  try {
-    // ignoreEncryption lets us detect encryption with `isEncrypted` below: pdf-lib's own
-    // EncryptedPDFError cannot be told apart with instanceof (its classes compile to ES5).
-    // updateMetadata: false leaves the source untouched; it is only read from.
-    doc = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
-  } catch {
-    throw new MergeError("invalid", index);
-  }
-  // Copying pages from an encrypted file would produce garbled pages, so refuse it.
-  if (doc.isEncrypted) throw new MergeError("encrypted", index);
-  let pageCount: number;
-  try {
-    pageCount = doc.getPageCount();
-  } catch {
-    throw new MergeError("invalid", index);
-  }
-  if (pageCount === 0) throw new MergeError("invalid", index);
-  return doc;
+  const loaded = await loadSourcePdf(bytes);
+  if ("failure" in loaded) throw new MergeError(loaded.failure, index);
+  return loaded.doc;
 }

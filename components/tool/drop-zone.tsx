@@ -72,7 +72,7 @@ export function DropZone({ onFiles, buttonLabel, multiple = true, compact = fals
         {buttonLabel}
       </Button>
       <p id={hintId} className="text-sm text-muted-foreground">
-        or drop PDF files here
+        {multiple ? "or drop PDF files here" : "or drop a PDF file here"}
       </p>
       <HiddenInput inputRef={inputRef} multiple={multiple} onFiles={onFiles} />
     </div>

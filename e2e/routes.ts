@@ -4,4 +4,5 @@ export const ROUTES = [
   { path: "/privacy/", h1: "Privacy" },
   { path: "/verify/", h1: "Check that your files stay on your device" },
   { path: "/merge-pdf/", h1: "Merge PDF files" },
+  { path: "/split-pdf/", h1: "Split PDF files" },
 ] as const;

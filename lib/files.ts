@@ -37,6 +37,12 @@ export function moveItem<T>(items: readonly T[], from: number, to: number): T[] 
 export const MAX_MERGE_BYTES = 300 * 1024 * 1024;
 
 /**
+ * Largest file the split tool accepts. The worker holds the input, pdf-lib's object model, every
+ * output and the ZIP at once, so the peak is a few times this; same budget as merge.
+ */
+export const MAX_SPLIT_BYTES = 300 * 1024 * 1024;
+
+/**
  * Splits newly selected files into those that fit under `limit` together with `usedBytes`
  * already selected, and those that do not. Files are taken in order; once one does not fit,
  * later ones are still tried, so a small file after a huge one is still accepted.
