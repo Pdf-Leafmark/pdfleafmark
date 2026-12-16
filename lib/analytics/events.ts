@@ -10,7 +10,7 @@
  */
 
 /** Tools that report usage. Add a tool's slug here when its route goes live. */
-export const TRACKED_TOOLS = ["merge-pdf", "split-pdf"] as const;
+export const TRACKED_TOOLS = ["merge-pdf", "split-pdf", "organize-pdf"] as const;
 export type ToolSlug = (typeof TRACKED_TOOLS)[number];
 
 export const TOOL_ACTIONS = ["started", "completed", "failed", "cancelled", "downloaded"] as const;
@@ -73,9 +73,9 @@ export function failureReason(reason: string): FailureReason {
 }
 
 export interface ToolEventCounts {
-  /** Number of files: the input files for merge, the output files for split. */
+  /** Number of files: the input files for merge, the output files for split. Not sent by organize (always one file). */
   files?: number;
-  /** Number of pages: in the result for merge, in the source PDF for split. */
+  /** Number of pages: in the result for merge and organize, in the source PDF for split. */
   pages?: number;
   /** Failure code, for "failed" events. */
   reason?: string;

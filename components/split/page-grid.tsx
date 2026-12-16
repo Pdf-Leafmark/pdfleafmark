@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { Check, FileWarning } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { PageState } from "./use-page-previews";
+import type { PageState } from "@/components/tool/use-page-previews";
 
 interface PageGridProps {
   pageCount: number;

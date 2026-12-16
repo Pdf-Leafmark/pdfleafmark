@@ -37,9 +37,9 @@ export const TOOLS: readonly Tool[] = [
   {
     slug: "organize-pdf",
     name: "Organize pages",
-    description: "Reorder, duplicate or delete pages with drag and drop.",
+    description: "Reorder, rotate, duplicate or delete pages, and add blank ones.",
     group: "Organize",
-    available: false,
+    available: true,
   },
   {
     slug: "rotate-pdf",

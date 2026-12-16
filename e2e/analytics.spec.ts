@@ -103,6 +103,50 @@ test.describe("analytics", () => {
     ]);
   });
 
+  test("organize reports started, completed and downloaded with the result's page bucket only", async ({
+    page,
+    baseURL,
+  }) => {
+    const guard = guardNetwork(page, new URL(baseURL!).origin);
+    const events = await recordAnalytics(page);
+
+    await page.goto("/organize-pdf/");
+    await page.locator('input[type="file"]').setInputFiles(pdfFile("secret-report.pdf", 10));
+    await page.getByRole("button", { name: "Duplicate page 1, position 1" }).click();
+    await page.getByRole("button", { name: "Save PDF" }).click();
+    await expect(page.getByText("Your PDF is ready")).toBeVisible();
+
+    const downloadPromise = page.waitForEvent("download");
+    await page.getByRole("link", { name: "Download secret-report-organized.pdf" }).click();
+    await downloadPromise;
+
+    expect(await events()).toEqual([
+      ["organize-pdf-started", { tool: "organize-pdf", pages: "11-50" }],
+      ["organize-pdf-completed", { tool: "organize-pdf", pages: "11-50" }],
+      ["organize-pdf-downloaded", { tool: "organize-pdf", pages: "11-50" }],
+    ]);
+    expect(JSON.stringify(await events())).not.toMatch(/secret|\.pdf/);
+    expect(guard.leaks()).toEqual([]);
+  });
+
+  test("organize reports a cancel", async ({ page }) => {
+    const events = await recordAnalytics(page);
+
+    await page.goto("/organize-pdf/");
+    await page.locator('input[type="file"]').setInputFiles(pdfFile("a.pdf", 2));
+    await expect(page.getByRole("button", { name: "Save PDF" })).toBeVisible();
+    // Hold back the organize code and worker, so saving stays running until it is cancelled.
+    await page.route("**/_next/static/**", () => {});
+    await page.getByRole("button", { name: "Save PDF" }).click();
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByRole("button", { name: "Save PDF" })).toBeVisible();
+
+    expect(await events()).toEqual([
+      ["organize-pdf-started", { tool: "organize-pdf", pages: "1-10" }],
+      ["organize-pdf-cancelled", { tool: "organize-pdf", pages: "1-10" }],
+    ]);
+  });
+
   test("merge reports a cancel", async ({ page }) => {
     const events = await recordAnalytics(page);
 
