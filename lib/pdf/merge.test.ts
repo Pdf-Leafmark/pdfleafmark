@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { PDFDocument } from "pdf-lib";
 import { MergeError, mergePdfs } from "./merge";
 import {
@@ -116,8 +116,14 @@ describe("mergePdfs", () => {
     });
 
     it("rejects a truncated file", async () => {
-      const full = await makeNumberedPdf(100, 3);
-      await expectMergeError(mergePdfs([full.slice(0, 40)]), "invalid", 0);
+      // pdf-lib logs "Trying to parse invalid object" while it tries to recover; expected here.
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      try {
+        const full = await makeNumberedPdf(100, 3);
+        await expectMergeError(mergePdfs([full.slice(0, 40)]), "invalid", 0);
+      } finally {
+        warn.mockRestore();
+      }
     });
 
     it("names an encrypted file instead of producing a broken PDF", async () => {

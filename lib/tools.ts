@@ -32,7 +32,7 @@ export const TOOLS: readonly Tool[] = [
     name: "Split PDF",
     description: "Pull pages out of a PDF or split it into separate files.",
     group: "Organize",
-    available: false,
+    available: true,
   },
   {
     slug: "organize-pdf",

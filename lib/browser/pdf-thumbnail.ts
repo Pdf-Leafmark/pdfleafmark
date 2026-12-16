@@ -1,5 +1,6 @@
 /**
- * Renders a small preview of a PDF's first page, in the browser only.
+ * Renders small previews of PDF pages, in the browser only: the first page of a file
+ * (`renderThumbnail`, used by merge) or any page of an opened file (`openPreview`, used by split).
  *
  * Import this module with `await import(...)` so pdf.js is loaded only when a file is
  * selected, never in the initial page bundle (AGENTS.md > Performance).
@@ -11,7 +12,7 @@
  * - The file never leaves the browser: pdf.js gets the bytes directly, and its only
  *   network requests are same-origin GETs for fonts and decoders in /vendor/.
  */
-import { GlobalWorkerOptions, PDFWorker, getDocument, version } from "pdfjs-dist";
+import { GlobalWorkerOptions, PDFWorker, getDocument, version, type PDFDocumentProxy } from "pdfjs-dist";
 
 const ASSETS = `/vendor/pdfjs-${version}/`;
 GlobalWorkerOptions.workerSrc = `${ASSETS}pdf.worker.min.mjs`;
@@ -53,8 +54,56 @@ interface Options {
 }
 
 export async function renderThumbnail(file: Blob, { width, timeoutMs = 20_000 }: Options): Promise<Thumbnail> {
-  const data = new Uint8Array(await file.arrayBuffer());
-  const task = getDocument({
+  const task = openTask(new Uint8Array(await file.arrayBuffer()));
+  try {
+    return await withTimeout(
+      (async () => {
+        const pdf = await task.promise;
+        return { ...(await renderPage(pdf, 0, width)), pageCount: pdf.numPages };
+      })(),
+      timeoutMs,
+    );
+  } finally {
+    // Frees this document in the worker. The shared worker itself stays alive.
+    void task.destroy();
+  }
+}
+
+/** A page rendered to a PNG. */
+export interface PagePreview {
+  /** blob: URL of a PNG. The caller must revoke it with URL.revokeObjectURL. */
+  url: string;
+  width: number;
+  height: number;
+}
+
+/** An opened PDF whose pages can be rendered one by one. Call `destroy` when done with it. */
+export interface PdfPreview {
+  pageCount: number;
+  /** Renders a page (0-based) at `width` device pixels. Rejects with a ThumbnailError. */
+  renderPage: (index: number, width: number) => Promise<PagePreview>;
+  destroy: () => void;
+}
+
+/** Opens a PDF for previewing many pages. Rejects with a ThumbnailError ("password", "invalid" or "timeout"). */
+export async function openPreview(file: Blob, { timeoutMs = 20_000 }: { timeoutMs?: number } = {}): Promise<PdfPreview> {
+  const task = openTask(new Uint8Array(await file.arrayBuffer()));
+  let pdf: PDFDocumentProxy;
+  try {
+    pdf = await withTimeout(task.promise, timeoutMs);
+  } catch (error) {
+    void task.destroy();
+    throw error;
+  }
+  return {
+    pageCount: pdf.numPages,
+    renderPage: (index, width) => withTimeout(renderPage(pdf, index, width), timeoutMs),
+    destroy: () => void task.destroy(),
+  };
+}
+
+function openTask(data: Uint8Array) {
+  return getDocument({
     data,
     worker: worker(),
     cMapUrl: `${ASSETS}cmaps/`,
@@ -66,14 +115,19 @@ export async function renderThumbnail(file: Blob, { width, timeoutMs = 20_000 }:
     disableRange: true,
     disableStream: true,
   });
+}
 
+/**
+ * Gives up after `timeoutMs`, so a hostile file cannot keep the worker busy forever (killing
+ * the worker is the only way to stop it), and turns pdf.js errors into ThumbnailErrors.
+ */
+async function withTimeout<T>(work: Promise<T>, timeoutMs: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new ThumbnailError("timeout")), timeoutMs);
   });
-
   try {
-    return await Promise.race([render(task.promise, width), timeout]);
+    return await Promise.race([work, timeout]);
   } catch (error) {
     if (error instanceof ThumbnailError) {
       if (error.reason === "timeout") killWorker();
@@ -83,14 +137,11 @@ export async function renderThumbnail(file: Blob, { width, timeoutMs = 20_000 }:
     throw new ThumbnailError(name === "PasswordException" ? "password" : "invalid");
   } finally {
     clearTimeout(timer);
-    // Frees this document in the worker. The shared worker itself stays alive.
-    void task.destroy();
   }
 }
 
-async function render(documentPromise: ReturnType<typeof getDocument>["promise"], width: number): Promise<Thumbnail> {
-  const pdf = await documentPromise;
-  const page = await pdf.getPage(1);
+async function renderPage(pdf: PDFDocumentProxy, index: number, width: number): Promise<PagePreview> {
+  const page = await pdf.getPage(index + 1);
   const base = page.getViewport({ scale: 1 });
   const viewport = page.getViewport({ scale: width / base.width });
 
@@ -106,6 +157,8 @@ async function render(documentPromise: ReturnType<typeof getDocument>["promise"]
   // Release the canvas memory right away (matters on iOS Safari).
   canvas.width = 0;
   canvas.height = 0;
+  // Frees the page's parsed resources; matters when a long document is previewed page by page.
+  page.cleanup();
 
-  return { url: URL.createObjectURL(blob), width: viewport.width, height: viewport.height, pageCount: pdf.numPages };
+  return { url: URL.createObjectURL(blob), width: viewport.width, height: viewport.height };
 }

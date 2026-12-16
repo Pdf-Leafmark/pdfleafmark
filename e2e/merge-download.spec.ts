@@ -1,33 +1,7 @@
 import { readFile } from "node:fs/promises";
-import { expect, test, type Page } from "@playwright/test";
-import { PDFDocument, type PDFRawStream } from "pdf-lib";
-import { pdfFile } from "./fixtures";
+import { expect, test } from "@playwright/test";
+import { pageLabels, pdfFile, watchConsole } from "./fixtures";
 import { guardNetwork } from "./network-guard";
-
-/** The label drawn on each page by the fixture (e.g. "A p1"), read from the page's content stream. */
-async function pageLabels(bytes: Uint8Array): Promise<string[]> {
-  const doc = await PDFDocument.load(bytes);
-  return doc.getPages().map((page) => {
-    // The fixtures' content streams are uncompressed, and merging copies them unchanged.
-    const stream = page.node.Contents() as PDFRawStream;
-    const text = Buffer.from(stream.getContents()).toString("latin1");
-    return /\((.*?)\) Tj/.exec(text)?.[1] ?? "?";
-  });
-}
-
-/** Logs CSP violations as console errors, and collects console errors. */
-async function watchConsole(page: Page) {
-  const errors: string[] = [];
-  page.on("console", (msg) => {
-    if (msg.type() === "error") errors.push(msg.text());
-  });
-  await page.addInitScript(() => {
-    document.addEventListener("securitypolicyviolation", (e) => {
-      console.error(`CSP violation: ${e.violatedDirective} ${e.blockedURI}`);
-    });
-  });
-  return errors;
-}
 
 test.describe("merge: producing the PDF", () => {
   test("merges files in the chosen order and downloads the result, without leaks", async ({ page, baseURL }) => {
