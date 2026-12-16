@@ -65,6 +65,15 @@ describe("toolEvent", () => {
     });
   });
 
+  it("builds split events from output-file and source-page counts", () => {
+    expect(toolEvent("split-pdf", "completed", { files: 12, pages: 12 })).toEqual({
+      name: "split-pdf-completed",
+      data: { tool: "split-pdf", files: "11+", pages: "11-50" },
+    });
+    // Split's own "range" guard has no category of its own.
+    expect(toolEvent("split-pdf", "failed", { files: 1, pages: 3, reason: "range" }).data.reason).toBe("unknown");
+  });
+
   it("includes only the counts it is given", () => {
     expect(toolEvent("merge-pdf", "started", { files: 2 }).data).toEqual({ tool: "merge-pdf", files: "2" });
     expect(toolEvent("merge-pdf", "cancelled").data).toEqual({ tool: "merge-pdf" });

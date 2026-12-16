@@ -1,3 +1,31 @@
+import type { Page } from "@playwright/test";
+import { PDFDocument, type PDFRawStream } from "pdf-lib";
+
+/** Logs CSP violations as console errors, and collects console errors. */
+export async function watchConsole(page: Page) {
+  const errors: string[] = [];
+  page.on("console", (msg) => {
+    if (msg.type() === "error") errors.push(msg.text());
+  });
+  await page.addInitScript(() => {
+    document.addEventListener("securitypolicyviolation", (e) => {
+      console.error(`CSP violation: ${e.violatedDirective} ${e.blockedURI}`);
+    });
+  });
+  return errors;
+}
+
+/** The label drawn on each page by the fixture (e.g. "A p1"), read from the page's content stream. */
+export async function pageLabels(bytes: Uint8Array): Promise<string[]> {
+  const doc = await PDFDocument.load(bytes);
+  return doc.getPages().map((page) => {
+    // The fixtures' content streams are uncompressed, and merging or splitting copies them unchanged.
+    const stream = page.node.Contents() as PDFRawStream;
+    const text = Buffer.from(stream.getContents()).toString("latin1");
+    return /\((.*?)\) Tj/.exec(text)?.[1] ?? "?";
+  });
+}
+
 /**
  * Tiny, valid PDFs generated in code (AGENTS.md > Testing: no large binary fixtures).
  * Each page shows a big label on a coloured band, so thumbnails are visibly different.

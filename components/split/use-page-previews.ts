@@ -1,0 +1,124 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { PdfPreview, ThumbnailFailure } from "@/lib/browser/pdf-thumbnail";
+
+export type DocumentState =
+  | { status: "loading" }
+  | { status: "ready"; pageCount: number }
+  | { status: "error"; reason: ThumbnailFailure };
+
+export type PageState = { status: "ready"; url: string; width: number; height: number } | { status: "error" };
+
+/**
+ * Opens one PDF with pdf.js and renders the pages that are asked for, one at a time (keeps
+ * memory low on phones). Owns the blob: URLs: all are revoked when the file changes or the
+ * tool unmounts.
+ */
+class PagePreviewQueue {
+  #preview: PdfPreview | null = null;
+  #pages = new Map<number, PageState>();
+  #requested = new Set<number>();
+  #pending: number[] = [];
+  #running = false;
+  #disposed = false;
+
+  constructor(
+    private readonly width: number,
+    private readonly onDocument: (state: DocumentState) => void,
+    private readonly onPages: (pages: Record<number, PageState>) => void,
+  ) {}
+
+  async open(file: Blob) {
+    try {
+      // Loaded on first use only, so pdf.js stays out of the page's initial JavaScript.
+      const { openPreview, ThumbnailError } = await import("@/lib/browser/pdf-thumbnail");
+      let preview: PdfPreview;
+      try {
+        preview = await openPreview(file);
+      } catch (error) {
+        if (!this.#disposed) {
+          this.onDocument({ status: "error", reason: error instanceof ThumbnailError ? error.reason : "invalid" });
+        }
+        return;
+      }
+      if (this.#disposed) {
+        preview.destroy();
+        return;
+      }
+      this.#preview = preview;
+      this.onDocument({ status: "ready", pageCount: preview.pageCount });
+      void this.#pump();
+    } catch {
+      // pdf.js failed to load (e.g. offline before it was cached).
+      if (!this.#disposed) this.onDocument({ status: "error", reason: "invalid" });
+    }
+  }
+
+  /** Asks for a page's preview (0-based). Repeated requests are ignored. */
+  request(index: number) {
+    if (this.#disposed || this.#requested.has(index)) return;
+    this.#requested.add(index);
+    this.#pending.push(index);
+    void this.#pump();
+  }
+
+  dispose() {
+    this.#disposed = true;
+    for (const page of this.#pages.values()) if (page.status === "ready") URL.revokeObjectURL(page.url);
+    this.#pages.clear();
+    this.#pending = [];
+    this.#preview?.destroy();
+    this.#preview = null;
+  }
+
+  async #pump() {
+    if (this.#running || !this.#preview) return;
+    this.#running = true;
+    try {
+      while (this.#pending.length > 0 && !this.#disposed && this.#preview) {
+        const index = this.#pending.shift()!;
+        let next: PageState;
+        try {
+          const rendered = await this.#preview.renderPage(index, this.width);
+          if (this.#disposed) {
+            URL.revokeObjectURL(rendered.url);
+            return;
+          }
+          next = { status: "ready", ...rendered };
+        } catch {
+          next = { status: "error" };
+        }
+        if (this.#disposed) return;
+        this.#pages.set(index, next);
+        this.onPages(Object.fromEntries(this.#pages));
+      }
+    } finally {
+      this.#running = false;
+    }
+  }
+}
+
+/** The opened document's state, the rendered page previews (by 0-based index), and a way to ask for one. */
+export function usePagePreviews(file: Blob | null, width: number) {
+  const [doc, setDoc] = useState<DocumentState>({ status: "loading" });
+  const [pages, setPages] = useState<Record<number, PageState>>({});
+  const queue = useRef<PagePreviewQueue | null>(null);
+
+  useEffect(() => {
+    if (!file) return;
+    const q = new PagePreviewQueue(width, setDoc, setPages);
+    queue.current = q;
+    void q.open(file);
+    return () => {
+      q.dispose();
+      queue.current = null;
+      setDoc({ status: "loading" });
+      setPages({});
+    };
+  }, [file, width]);
+
+  const request = useCallback((index: number) => queue.current?.request(index), []);
+
+  return { doc, pages, request };
+}

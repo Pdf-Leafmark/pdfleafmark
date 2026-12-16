@@ -61,6 +61,48 @@ test.describe("analytics", () => {
     expect(guard.leaks()).toEqual([]);
   });
 
+  test("split reports started, completed and downloaded with bucketed counts only", async ({ page, baseURL }) => {
+    const guard = guardNetwork(page, new URL(baseURL!).origin);
+    const events = await recordAnalytics(page);
+
+    await page.goto("/split-pdf/");
+    await page.locator('input[type="file"]').setInputFiles(pdfFile("secret-report.pdf", 5));
+    await page.getByRole("radio", { name: /^Every page/ }).check();
+    await page.getByRole("button", { name: "Split PDF" }).click();
+    await expect(page.getByText("Your 5 PDFs are ready")).toBeVisible();
+
+    const downloadPromise = page.waitForEvent("download");
+    await page.getByRole("link", { name: /^Download all as ZIP/ }).click();
+    await downloadPromise;
+
+    expect(await events()).toEqual([
+      ["split-pdf-started", { tool: "split-pdf", files: "3-5", pages: "1-10" }],
+      ["split-pdf-completed", { tool: "split-pdf", files: "3-5", pages: "1-10" }],
+      ["split-pdf-downloaded", { tool: "split-pdf", files: "3-5", pages: "1-10" }],
+    ]);
+    expect(JSON.stringify(await events())).not.toMatch(/secret|\.pdf/);
+    expect(guard.leaks()).toEqual([]);
+  });
+
+  test("split reports a cancel", async ({ page }) => {
+    const events = await recordAnalytics(page);
+
+    await page.goto("/split-pdf/");
+    await page.locator('input[type="file"]').setInputFiles(pdfFile("a.pdf", 2));
+    await page.getByRole("radio", { name: /^Every page/ }).check();
+    await expect(page.getByRole("button", { name: "Split PDF" })).toBeEnabled();
+    // Hold back the split code and worker, so the split stays running until it is cancelled.
+    await page.route("**/_next/static/**", () => {});
+    await page.getByRole("button", { name: "Split PDF" }).click();
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByRole("button", { name: "Split PDF" })).toBeVisible();
+
+    expect(await events()).toEqual([
+      ["split-pdf-started", { tool: "split-pdf", files: "2", pages: "1-10" }],
+      ["split-pdf-cancelled", { tool: "split-pdf", files: "2", pages: "1-10" }],
+    ]);
+  });
+
   test("merge reports a cancel", async ({ page }) => {
     const events = await recordAnalytics(page);
 
