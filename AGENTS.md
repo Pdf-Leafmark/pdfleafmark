@@ -213,7 +213,8 @@ The core promise is that files never leave the browser. The biggest threat is th
 ### Accounts and process
 
 - Require 2FA (authenticator app or hardware key, not SMS) on GitHub, Cloudflare, the domain registrar, and the analytics account.
-- Protect the main branch: no direct pushes, and require passing checks (lint, type-check, unit tests, E2E, privacy test, DCO sign-off) before merging.
+- Protect the main branch: no direct pushes, and require passing checks (lint, type-check, unit tests, E2E, privacy test, DCO sign-off, SonarQube Cloud Quality Gate) before merging.
+- **Static analysis:** the `sonar` job in `.github/workflows/ci.yml` runs SonarQube Cloud (free "SonarQube for OSS" plan) with Vitest coverage; settings are in `sonar-project.properties`. The merge gate is the `SonarCloud Code Analysis` check posted by SonarQube Cloud's GitHub App, required in both rulesets and pinned to that App's `integration_id`. Do not add `sonar.qualitygate.wait` or make the `sonar` job the gate instead. Do not widen `sonar.coverage.exclusions` or switch to a weaker Quality Gate to get a PR through; fix the code or ask first. The `SONAR_TOKEN` secret goes only to the scan step, whose action stays pinned to a commit SHA. Fork PRs are skipped (no secrets); see `CONTRIBUTING.md`.
 - **Every commit must be verified:** cryptographically signed (GPG, SSH, or S/MIME) with a key registered on the author's GitHub account, so GitHub shows it as "Verified". The `required_signatures` rule in `.github/rulesets/protect-main.json` and `protect-dev.json` enforces this, so unsigned commits cannot reach `main` or `dev`. Do not remove that rule.
 - Never commit secrets, API keys, or tokens. Use Cloudflare environment variables for anything sensitive (there should be very little).
 - Publish `/.well-known/security.txt` and a plain `/privacy` or `/security` page describing what is and is not collected, and how to report a vulnerability.
@@ -226,6 +227,7 @@ The core promise is that files never leave the browser. The biggest threat is th
 - [ ] Any new dependency is justified, pinned by the lockfile, and has no unexpected install scripts
 - [ ] No third-party scripts or CDN URLs added
 - [ ] No file data, file names, or passwords stored or logged anywhere
+- [ ] The SonarQube Cloud Quality Gate passes, and every new security hotspot was reviewed
 
 ## Licensing
 
