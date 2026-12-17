@@ -43,6 +43,36 @@ jobs:
           path: playwright-report/
           retention-days: 14
 
+  # Static analysis on SonarQube Cloud (free "SonarQube for OSS" plan). Settings are
+  # in sonar-project.properties. The merge gate is not this job: SonarQube Cloud's
+  # GitHub App posts the Quality Gate result as the "SonarCloud Code Analysis" check,
+  # which is a required status check in .github/rulesets/protect-main.json and
+  # protect-dev.json (pinned to that App's integration_id).
+  # GitHub gives no secrets to pull requests from forks, so this job is skipped for
+  # them; see "Pull requests from forks" in CONTRIBUTING.md. Dependabot PRs need
+  # SONAR_TOKEN as a Dependabot secret as well as an Actions secret.
+  # SONAR_TOKEN is only given to the scan step, which is pinned to a commit SHA.
+  sonar:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          # Full history, so SonarQube Cloud can tell new code from old code.
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test --coverage
+      - uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
   # "dco" is a required status check in .github/rulesets/protect-main.json and
   # protect-dev.json; rename all of them together.
   # Every commit in a pull request must carry a Signed-off-by trailer whose email
