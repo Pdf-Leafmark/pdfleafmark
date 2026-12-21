@@ -76,6 +76,12 @@ Please also check that the package has no unexpected install scripts, and mentio
    - `next build` with static export
 6. Open a pull request against `main`. Describe what changed, why, and how you tested it. For UI changes, include screenshots and note that you checked keyboard use and a mobile viewport.
 
+### Static analysis (SonarQube Cloud)
+
+Every pull request is analyzed by [SonarQube Cloud](https://sonarcloud.io), and it can only be merged when the **SonarCloud Code Analysis** check (the Quality Gate) passes. The gate looks at new code only: no new bugs or vulnerabilities, all new security hotspots reviewed, little duplication, and enough unit-test coverage for new code in `lib/`. Run `pnpm test --coverage` to see your coverage locally.
+
+**Pull requests from forks:** GitHub does not give secrets to workflows run from forks, so the analysis cannot run on your fork's pull request and the check stays pending. This is expected. Once your change has been reviewed, the maintainer pushes your branch (with your signed, signed-off commits unchanged) to a branch in this repository and opens a pull request from there, which runs the analysis. You keep the authorship of your commits.
+
 ## Code style
 
 - TypeScript in strict mode; avoid `any`.

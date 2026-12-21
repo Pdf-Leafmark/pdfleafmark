@@ -74,6 +74,18 @@ describe("toolEvent", () => {
     expect(toolEvent("split-pdf", "failed", { files: 1, pages: 3, reason: "range" }).data.reason).toBe("unknown");
   });
 
+  it("builds organize events from the result's page count, with no file count", () => {
+    expect(toolEvent("organize-pdf", "completed", { pages: 14 })).toEqual({
+      name: "organize-pdf-completed",
+      data: { tool: "organize-pdf", pages: "11-50" },
+    });
+    expect(toolEvent("organize-pdf", "failed", { pages: 3, reason: "encrypted" }).data).toEqual({
+      tool: "organize-pdf",
+      pages: "1-10",
+      reason: "encrypted",
+    });
+  });
+
   it("includes only the counts it is given", () => {
     expect(toolEvent("merge-pdf", "started", { files: 2 }).data).toEqual({ tool: "merge-pdf", files: "2" });
     expect(toolEvent("merge-pdf", "cancelled").data).toEqual({ tool: "merge-pdf" });
