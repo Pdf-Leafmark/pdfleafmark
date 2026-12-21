@@ -33,6 +33,8 @@ Every commit must also be **cryptographically signed** so GitHub shows it as "Ve
 
 The `main` and `dev` branches require signed commits, so a pull request with unverified commits cannot be merged.
 
+Do not use "Update with rebase" on a GitHub pull request: GitHub rewrites your commits without your signature, so they are no longer verified. A pull request does not have to be up to date with its target branch to be merged. If you do need to update it (for example to resolve a conflict), use "Update with merge commit", or rebase locally and push with `git push --force-with-lease`.
+
 ## Ground rules (privacy first)
 
 The core promise of this project is that **files never leave the user's browser**. A contribution will be rejected if it:
