@@ -15,6 +15,7 @@
  */
 import { GlobalWorkerOptions, PDFWorker, getDocument, version, type PDFDocumentProxy } from "pdfjs-dist";
 import { allowsCopy, pageText } from "@/lib/pdf/extract-text";
+import type { PageSize } from "@/lib/pdf/rotate-plan";
 
 const ASSETS = `/vendor/pdfjs-${version}/`;
 GlobalWorkerOptions.workerSrc = `${ASSETS}pdf.worker.min.mjs`;
@@ -86,6 +87,8 @@ export interface PdfPreview {
   canCopy: boolean;
   /** Reads a page's text (0-based), "" when it has none. Rejects with a ThumbnailError. */
   readText: (index: number) => Promise<string>;
+  /** Every page's size as shown, in points; null for a page that cannot be read. Rejects with a ThumbnailError. */
+  pageSizes: () => Promise<(PageSize | null)[]>;
   /** Renders a page (0-based) at `width` device pixels. Rejects with a ThumbnailError. */
   renderPage: (index: number, width: number) => Promise<PagePreview>;
   destroy: () => void;
@@ -107,6 +110,7 @@ export async function openPreview(file: Blob, { timeoutMs = 20_000 }: { timeoutM
     pageCount: pdf.numPages,
     canCopy,
     readText: (index) => withTimeout(readPageText(pdf, index), timeoutMs),
+    pageSizes: () => withTimeout(readPageSizes(pdf), timeoutMs),
     renderPage: (index, width) => withTimeout(renderPage(pdf, index, width), timeoutMs),
     destroy: () => void task.destroy(),
   };
@@ -156,6 +160,20 @@ async function readPageText(pdf: PDFDocumentProxy, index: number): Promise<strin
   // Frees the page's parsed resources; matters when a long document is read page by page.
   page.cleanup();
   return pageText(items.filter((item) => "str" in item));
+}
+
+async function readPageSizes(pdf: PDFDocumentProxy): Promise<(PageSize | null)[]> {
+  const sizes: (PageSize | null)[] = [];
+  for (let n = 1; n <= pdf.numPages; n++) {
+    try {
+      // The viewport includes the page's own rotation.
+      const { width, height } = (await pdf.getPage(n)).getViewport({ scale: 1 });
+      sizes.push({ width, height });
+    } catch {
+      sizes.push(null);
+    }
+  }
+  return sizes;
 }
 
 async function renderPage(pdf: PDFDocumentProxy, index: number, width: number): Promise<PagePreview> {

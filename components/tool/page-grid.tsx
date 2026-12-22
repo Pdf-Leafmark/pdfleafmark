@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef } from "react";
 import { Check, FileWarning } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { PageState } from "@/components/tool/use-page-previews";
+import { useVisiblePages } from "@/components/tool/use-visible-pages";
 
 interface PageGridProps {
   pageCount: number;
@@ -21,29 +21,7 @@ interface PageGridProps {
  * given, each page is a toggle button (click, tap, or Space/Enter on the keyboard).
  */
 export function PageGrid({ pageCount, pages, onVisible, selected, onToggle }: PageGridProps) {
-  const listRef = useRef<HTMLOListElement>(null);
-
-  useEffect(() => {
-    const list = listRef.current;
-    if (!list) return;
-    const tiles = list.querySelectorAll<HTMLElement>("[data-page-index]");
-    if (typeof IntersectionObserver === "undefined") {
-      tiles.forEach((tile) => onVisible(Number(tile.dataset.pageIndex)));
-      return;
-    }
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (!entry.isIntersecting) continue;
-          onVisible(Number((entry.target as HTMLElement).dataset.pageIndex));
-          observer.unobserve(entry.target);
-        }
-      },
-      { rootMargin: "300px" },
-    );
-    tiles.forEach((tile) => observer.observe(tile));
-    return () => observer.disconnect();
-  }, [pageCount, onVisible]);
+  const listRef = useVisiblePages(pageCount, onVisible);
 
   return (
     <ol ref={listRef} aria-label="Page previews" className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6">

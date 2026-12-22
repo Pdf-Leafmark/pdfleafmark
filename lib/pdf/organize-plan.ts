@@ -8,7 +8,8 @@
  * share the same code.
  */
 import { moveItem } from "@/lib/files";
-import type { OrganizePage, Rotation } from "./organize";
+import type { OrganizePage } from "./organize";
+import type { Rotation } from "./rotation";
 
 interface ItemBase {
   /** Stable id for React keys and drag-and-drop. Unique within a list. */

@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { Download, FileText, FolderArchive } from "lucide-react";
+import { Download, FolderArchive } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropZone } from "@/components/tool/drop-zone";
+import { FileCard, openErrorMessage } from "@/components/tool/file-card";
 import { ErrorMessage, ProgressPanel, ResultPanel } from "@/components/tool/status-panels";
 import { trackToolEvent } from "@/lib/analytics/track";
 import { formatFileSize } from "@/lib/format";
@@ -264,30 +265,15 @@ export function SplitTool() {
         <DropZone onFiles={selectFile} buttonLabel="Select a PDF file" multiple={false} />
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-card p-3">
-            <FileText className="size-6 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <div className="min-w-0 flex-1">
-              {/* File names are untrusted: rendered as plain text only. */}
-              <p className="truncate text-sm font-medium" title={file.name}>
-                {file.name}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {formatFileSize(file.size)}
-                {doc.status === "ready" && ` · ${plural(doc.pageCount, "page", "pages")}`}
-              </p>
-            </div>
-            <Button variant="outline" onClick={startOver}>
-              Choose a different file
-            </Button>
-          </div>
+          <FileCard
+            file={file}
+            pages={doc.status === "ready" && plural(doc.pageCount, "page", "pages")}
+            onChooseOther={startOver}
+          />
 
           {doc.status === "error" ? (
             <ErrorMessage>
-              {doc.reason === "password"
-                ? "This PDF is password protected. Protected PDFs can't be split yet. Remove the password in a PDF reader, then select the file again."
-                : doc.reason === "timeout"
-                  ? "Opening this PDF took too long, so it was stopped. The file may be damaged. Try another file."
-                  : "This file can't be read. It may be damaged. Choose a different file."}
+              {openErrorMessage(doc.reason, "split")}
             </ErrorMessage>
           ) : doc.status === "loading" ? (
             <p className="text-sm text-muted-foreground" role="status">

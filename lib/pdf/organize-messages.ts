@@ -3,7 +3,9 @@
  * Messages between the page and the organize Web Worker (workers/organize.worker.ts).
  * Both sides validate what they receive (AGENTS.md > Security > Code rules).
  */
-import { ROTATIONS, type OrganizeFailure, type OrganizePage, type Rotation } from "./organize";
+import { isCount, isProgress, isRecord } from "./message-guards";
+import type { OrganizeFailure, OrganizePage } from "./organize";
+import { isRotation } from "./rotation";
 
 export interface OrganizeRequest {
   type: "organize";
@@ -22,14 +24,6 @@ export type OrganizeResponse =
   | { type: "error"; reason: WorkerOrganizeFailure };
 
 const FAILURES: readonly WorkerOrganizeFailure[] = ["empty", "range", "encrypted", "invalid", "memory", "unknown"];
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-const isCount = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0;
-
-const isRotation = (value: unknown): value is Rotation => ROTATIONS.includes(value as Rotation);
 
 function isOrganizePage(value: unknown): value is OrganizePage {
   if (!isRecord(value) || !isRotation(value.rotate)) return false;
@@ -52,7 +46,7 @@ export function isOrganizeResponse(data: unknown): data is OrganizeResponse {
   if (!isRecord(data)) return false;
   switch (data.type) {
     case "progress":
-      return isCount(data.done) && isCount(data.total) && data.done <= data.total && data.total > 0;
+      return isProgress(data);
     case "done":
       return data.file instanceof ArrayBuffer && isCount(data.pageCount) && isCount(data.sourcePageCount);
     case "error":

@@ -10,10 +10,7 @@
  */
 import { PDFDocument, degrees } from "pdf-lib";
 import { loadSourcePdf, type LoadFailure } from "./load";
-
-export type Rotation = 0 | 90 | 180 | 270;
-
-export const ROTATIONS: readonly Rotation[] = [0, 90, 180, 270];
+import { isRotation, normaliseRotation, type Rotation } from "./rotation";
 
 /** One page of the output, in order. */
 export type OrganizePage =
@@ -50,8 +47,6 @@ export interface OrganizeResult {
 /** Report progress about every this many pages, so huge documents do not flood the page with messages. */
 const PROGRESS_STEP = 10;
 
-const normalise = (angle: number): Rotation => ((((Math.round(angle / 90) * 90) % 360) + 360) % 360) as Rotation;
-
 export async function organizePdf(
   bytes: Uint8Array,
   pages: readonly OrganizePage[],
@@ -65,7 +60,7 @@ export async function organizePdf(
 
   const inRange = (i: number) => Number.isInteger(i) && i >= 0 && i < pageCount;
   const valid = pages.every(
-    (p) => ROTATIONS.includes(p.rotate) && inRange(p.kind === "page" ? p.source : p.sizeOf),
+    (p) => isRotation(p.rotate) && inRange(p.kind === "page" ? p.source : p.sizeOf),
   );
   if (!valid) throw new OrganizeError("range");
 
@@ -81,13 +76,13 @@ export async function organizePdf(
     for (const [index, spec] of pages.entries()) {
       if (spec.kind === "page") {
         const page = out.addPage(copied[next++]);
-        page.setRotation(degrees(normalise(page.getRotation().angle + spec.rotate)));
+        page.setRotation(degrees(normaliseRotation(page.getRotation().angle + spec.rotate)));
       } else {
         const model = source.getPage(spec.sizeOf);
         const { width, height } = model.getSize();
         const page = out.addPage([width, height]);
         // Same own rotation as the model page, so the blank page looks the same way round.
-        page.setRotation(degrees(normalise(model.getRotation().angle + spec.rotate)));
+        page.setRotation(degrees(normaliseRotation(model.getRotation().angle + spec.rotate)));
       }
       if ((index + 1) % PROGRESS_STEP === 0) onProgress?.(index + 1, total);
     }

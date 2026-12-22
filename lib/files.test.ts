@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { looksLikePdf, moveItem, partitionBySizeLimit, partitionPdfFiles } from "./files";
+import { looksLikePdf, moveItem, partitionBySizeLimit, partitionPdfFiles, pickOnePdf } from "./files";
 
 describe("looksLikePdf", () => {
   it("accepts the PDF MIME type or a .pdf extension", () => {
@@ -24,6 +24,29 @@ describe("partitionPdfFiles", () => {
     const { pdfs, rejected } = partitionPdfFiles(files);
     expect(pdfs.map((f) => f.name)).toEqual(["1.pdf", "2.pdf"]);
     expect(rejected.map((f) => f.name)).toEqual(["x.png"]);
+  });
+});
+
+describe("pickOnePdf", () => {
+  const f = (name: string, size = 10) => ({ name, type: "", size });
+  const pick = (...files: ReturnType<typeof f>[]) => pickOnePdf(files, 1024 * 1024, "rotates");
+
+  it("opens a single PDF without a message", () => {
+    expect(pick(f("a.pdf"))).toEqual({ file: f("a.pdf"), error: null });
+  });
+
+  it("opens the first PDF of several and says so", () => {
+    const { file, error } = pick(f("x.png"), f("a.pdf"), f("b.pdf"));
+    expect(file?.name).toBe("a.pdf");
+    expect(error).toBe("This tool rotates one PDF at a time, so only a.pdf was opened.");
+  });
+
+  it("refuses other files and files over the limit", () => {
+    expect(pick(f("x.png")).error).toBe("x.png is not a PDF. Choose a file that ends in .pdf.");
+    expect(pick(f("x.png"), f("y.txt")).error).toBe("x.png, y.txt are not a PDF. Choose a file that ends in .pdf.");
+    const big = pick(f("big.pdf", 1024 * 1024 + 1));
+    expect(big.file).toBeNull();
+    expect(big.error).toMatch(/^big\.pdf is over 1(\.0)? MB, the largest file this tool can open/);
   });
 });
 

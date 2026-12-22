@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
 import {
   DndContext,
   KeyboardSensor,
@@ -14,7 +13,7 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Check, Copy, Ellipsis, FileWarning, GripVertical, RotateCwSquare, Trash2 } from "lucide-react";
+import { Check, Copy, Ellipsis, GripVertical, RotateCwSquare, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -23,9 +22,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { IconTip } from "@/components/tool/icon-tip";
+import { PageThumb, ThumbSlot, rotateClass } from "@/components/tool/page-thumb";
 import type { PageState } from "@/components/tool/use-page-previews";
-import type { Rotation } from "@/lib/pdf/organize";
+import { useVisiblePages } from "@/components/tool/use-visible-pages";
 import type { OrganizeItem } from "@/lib/pdf/organize-plan";
 import { cn } from "@/lib/utils";
 
@@ -38,14 +39,6 @@ export function itemName(item: OrganizeItem): string {
 }
 
 export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-
-/** Static class names (CSP-safe, and visible to Tailwind's scanner) for the preview's extra rotation. */
-const ROTATE_CLASS: Record<Rotation, string> = {
-  0: "",
-  90: "rotate-90",
-  180: "rotate-180",
-  270: "-rotate-90",
-};
 
 interface PageSorterProps {
   items: readonly OrganizeItem[];
@@ -72,35 +65,12 @@ interface PageSorterProps {
  * tile selects it instead, and the tool shows bulk actions.
  */
 export function PageSorter({ items, pages, onVisible, mode, selected, onToggle, onMove, ...actions }: PageSorterProps) {
-  const listRef = useRef<HTMLOListElement>(null);
+  // Watched again whenever the tiles change.
+  const listRef = useVisiblePages(items, onVisible);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
-
-  // Render previews lazily, as tiles come near the viewport. Re-run when tiles change; repeated
-  // requests for the same page are ignored by the preview queue.
-  useEffect(() => {
-    const list = listRef.current;
-    if (!list) return;
-    const tiles = list.querySelectorAll<HTMLElement>("[data-source]");
-    if (typeof IntersectionObserver === "undefined") {
-      tiles.forEach((tile) => onVisible(Number(tile.dataset.source)));
-      return;
-    }
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (!entry.isIntersecting) continue;
-          onVisible(Number((entry.target as HTMLElement).dataset.source));
-          observer.unobserve(entry.target);
-        }
-      },
-      { rootMargin: "300px" },
-    );
-    tiles.forEach((tile) => observer.observe(tile));
-    return () => observer.disconnect();
-  }, [items, onVisible]);
 
   const indexOf = (id: UniqueIdentifier) => items.findIndex((item) => item.id === id);
   const nameOf = (id: UniqueIdentifier) => {
@@ -209,7 +179,7 @@ function SortableTile({
   return (
     <li
       ref={setNodeRef}
-      data-source={item.kind === "page" ? item.source : item.sizeOf}
+      data-page-index={item.kind === "page" ? item.source : item.sizeOf}
       // Applied through the DOM style API after hydration, which CSP style-src 'self' allows.
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn(
@@ -334,57 +304,22 @@ function SortableTile({
   );
 }
 
-/**
- * A short visible hint for an icon-only button, on hover and keyboard focus. The button keeps its
- * own aria-label as its accessible name; the tooltip is extra help for sighted users.
- */
-function IconTip({ text, children }: { text: string; children: ReactNode }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent>{text}</TooltipContent>
-    </Tooltip>
-  );
-}
-
-/**
- * Square, fixed-size slot, so tiles do not jump when the preview arrives and a page turned on
- * its side still fits.
- */
+/** A page's preview, or a drawn sheet for a blank page. */
 function Thumb({ item, pages, label }: { item: OrganizeItem; pages: Readonly<Record<number, PageState>>; label: string }) {
-  const rotate = cn("transition-transform motion-reduce:transition-none", ROTATE_CLASS[item.rotation]);
-  let content;
-  if (item.kind === "blank") {
-    const model = pages[item.sizeOf];
-    const landscape = model?.status === "ready" && model.width > model.height;
-    content = (
+  if (item.kind === "page") return <PageThumb state={pages[item.source]} rotation={item.rotation} label={label} />;
+  const model = pages[item.sizeOf];
+  const landscape = model?.status === "ready" && model.width > model.height;
+  return (
+    <ThumbSlot>
       <div
         role="img"
         aria-label={label}
-        className={cn("border bg-white shadow-xs", landscape ? "aspect-[4/3] w-[85%]" : "aspect-[3/4] h-[85%]", rotate)}
+        className={cn(
+          "border bg-white shadow-xs",
+          landscape ? "aspect-[4/3] w-[85%]" : "aspect-[3/4] h-[85%]",
+          rotateClass(item.rotation),
+        )}
       />
-    );
-  } else {
-    const state = pages[item.source];
-    content =
-      state?.status === "ready" ? (
-        // A plain <img>: the source is a local blob: URL, which next/image cannot optimise anyway.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={state.url}
-          width={state.width}
-          height={state.height}
-          alt={label}
-          draggable={false}
-          className={cn("max-h-full max-w-full bg-white object-contain shadow-xs ring-1 ring-border", rotate)}
-        />
-      ) : state?.status === "error" ? (
-        <FileWarning className="size-6 text-muted-foreground" aria-label={`${label}: preview not available`} />
-      ) : (
-        <div className="size-full animate-pulse bg-muted-foreground/15" aria-hidden="true" />
-      );
-  }
-  return (
-    <div className="flex aspect-square w-full items-center justify-center overflow-hidden rounded bg-muted">{content}</div>
+    </ThumbSlot>
   );
 }
