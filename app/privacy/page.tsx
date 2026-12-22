@@ -46,13 +46,13 @@ export default function PrivacyPage() {
         <p className="mt-3 text-muted-foreground">When you use a tool, Umami also receives events such as:</p>
         <ul className="mt-2 list-disc space-y-1 pl-6 text-muted-foreground">
           <li>which tool you used, for example Merge PDF</li>
-          <li>whether it was started, finished, failed, cancelled or downloaded</li>
+          <li>whether it was started, finished, failed, cancelled, copied or downloaded</li>
           <li>
             a rough number of files (1, 2, 3-5, 6-10 or 11+) and pages (1-10, 11-50, 51-200 or 201+)
           </li>
           <li>
-            if it failed, the kind of problem (for example &quot;password protected&quot; or &quot;out of
-            memory&quot;)
+            if it failed, the kind of problem (for example &quot;password protected&quot;, &quot;out of
+            memory&quot; or &quot;no text found&quot;)
           </li>
         </ul>
         <p className="mt-3 text-muted-foreground">

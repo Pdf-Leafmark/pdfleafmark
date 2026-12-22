@@ -1,6 +1,7 @@
 /**
  * Renders small previews of PDF pages, in the browser only: the first page of a file
  * (`renderThumbnail`, used by merge) or any page of an opened file (`openPreview`, used by split).
+ * `openPreview` can also read a page's text (used by extract-text).
  *
  * Import this module with `await import(...)` so pdf.js is loaded only when a file is
  * selected, never in the initial page bundle (AGENTS.md > Performance).
@@ -13,6 +14,7 @@
  *   network requests are same-origin GETs for fonts and decoders in /vendor/.
  */
 import { GlobalWorkerOptions, PDFWorker, getDocument, version, type PDFDocumentProxy } from "pdfjs-dist";
+import { allowsCopy, pageText } from "@/lib/pdf/extract-text";
 
 const ASSETS = `/vendor/pdfjs-${version}/`;
 GlobalWorkerOptions.workerSrc = `${ASSETS}pdf.worker.min.mjs`;
@@ -80,6 +82,10 @@ export interface PagePreview {
 /** An opened PDF whose pages can be rendered one by one. Call `destroy` when done with it. */
 export interface PdfPreview {
   pageCount: number;
+  /** False when the PDF's own settings forbid copying its text. */
+  canCopy: boolean;
+  /** Reads a page's text (0-based), "" when it has none. Rejects with a ThumbnailError. */
+  readText: (index: number) => Promise<string>;
   /** Renders a page (0-based) at `width` device pixels. Rejects with a ThumbnailError. */
   renderPage: (index: number, width: number) => Promise<PagePreview>;
   destroy: () => void;
@@ -89,14 +95,18 @@ export interface PdfPreview {
 export async function openPreview(file: Blob, { timeoutMs = 20_000 }: { timeoutMs?: number } = {}): Promise<PdfPreview> {
   const task = openTask(new Uint8Array(await file.arrayBuffer()));
   let pdf: PDFDocumentProxy;
+  let canCopy: boolean;
   try {
     pdf = await withTimeout(task.promise, timeoutMs);
+    canCopy = allowsCopy(await withTimeout(pdf.getPermissions(), timeoutMs));
   } catch (error) {
     void task.destroy();
     throw error;
   }
   return {
     pageCount: pdf.numPages,
+    canCopy,
+    readText: (index) => withTimeout(readPageText(pdf, index), timeoutMs),
     renderPage: (index, width) => withTimeout(renderPage(pdf, index, width), timeoutMs),
     destroy: () => void task.destroy(),
   };
@@ -138,6 +148,14 @@ async function withTimeout<T>(work: Promise<T>, timeoutMs: number): Promise<T> {
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function readPageText(pdf: PDFDocumentProxy, index: number): Promise<string> {
+  const page = await pdf.getPage(index + 1);
+  const { items } = await page.getTextContent();
+  // Frees the page's parsed resources; matters when a long document is read page by page.
+  page.cleanup();
+  return pageText(items.filter((item) => "str" in item));
 }
 
 async function renderPage(pdf: PDFDocumentProxy, index: number, width: number): Promise<PagePreview> {

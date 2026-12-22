@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { SplitTool } from "@/components/split/split-tool";
+import { SELECT_PDF_STEP, privacyFaq, sizeLimitFaq } from "@/components/tool/tool-copy";
 import { ToolPage } from "@/components/tool/tool-page";
 
 export const metadata: Metadata = {
@@ -9,7 +10,7 @@ export const metadata: Metadata = {
 };
 
 const STEPS = [
-  { title: "Select your PDF", text: "Choose a PDF file, or drop it onto the box above. You'll see a preview of every page." },
+  SELECT_PDF_STEP,
   {
     title: "Choose the pages",
     text: "Tap the pages you want or type ranges such as 1-3, 5. Or save every page as its own file.",
@@ -18,11 +19,7 @@ const STEPS = [
 ] as const;
 
 const FAQS = [
-  {
-    question: "Is my PDF sent to a server?",
-    answer:
-      "No. Your browser reads the file from your device and splits it inside this tab. Nothing is sent to us or anyone else, so the tool keeps working even if you go offline after the page loads.",
-  },
+  privacyFaq("splits it"),
   {
     question: "How do I extract only some pages?",
     answer:
@@ -33,11 +30,7 @@ const FAQS = [
     answer:
       "When the split creates more than one file, you can download them all together as a ZIP, or each file on its own.",
   },
-  {
-    question: "Is there a size limit?",
-    answer:
-      "Everything happens in your browser's memory, so a file can be up to 300 MB. Very large files, or splitting a long document into single pages, can be slow on phones and older computers.",
-  },
+  sizeLimitFaq("Very large files, or splitting a long document into single pages,"),
   {
     question: "Can I split password-protected PDFs?",
     answer:

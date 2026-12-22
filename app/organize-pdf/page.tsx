@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { OrganizeTool } from "@/components/organize/organize-tool";
+import { SELECT_PDF_STEP, privacyFaq, sizeLimitFaq } from "@/components/tool/tool-copy";
 import { ToolPage } from "@/components/tool/tool-page";
 
 export const metadata: Metadata = {
@@ -9,7 +10,7 @@ export const metadata: Metadata = {
 };
 
 const STEPS = [
-  { title: "Select your PDF", text: "Choose a PDF file, or drop it onto the box above. You'll see a preview of every page." },
+  SELECT_PDF_STEP,
   {
     title: "Arrange the pages",
     text: "Drag pages into a new order, or use each page's buttons to rotate, duplicate or delete it. Choose Select pages to change many at once.",
@@ -18,11 +19,7 @@ const STEPS = [
 ] as const;
 
 const FAQS = [
-  {
-    question: "Is my PDF sent to a server?",
-    answer:
-      "No. Your browser reads the file from your device and rearranges it inside this tab. Nothing is sent to us or anyone else, so the tool keeps working even if you go offline after the page loads.",
-  },
+  privacyFaq("rearranges it"),
   {
     question: "How do I move a page without dragging?",
     answer:
@@ -38,11 +35,7 @@ const FAQS = [
     answer:
       "Yes. Undo reverses your last change, one step at a time, and Reset brings back the original pages. Your original file is never changed: you download a new copy.",
   },
-  {
-    question: "Is there a size limit?",
-    answer:
-      "Everything happens in your browser's memory, so a file can be up to 300 MB. Very large files can be slow on phones and older computers.",
-  },
+  sizeLimitFaq(),
   {
     question: "Can I organize password-protected PDFs?",
     answer:
