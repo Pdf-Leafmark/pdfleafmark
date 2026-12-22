@@ -32,6 +32,21 @@ test.describe("privacy harness self-check", () => {
     expect(leaks.join("\n")).toContain("PDF data");
   });
 
+  test("flags document text in a request body or URL", () => {
+    const secrets = ["Secret line"];
+    const leaks = findLeaks(
+      [
+        { url: `${site}/a?q=Secret%20line`, method: "GET", body: null },
+        { url: `${ANALYTICS_ORIGIN}/api/send`, method: "POST", body: Buffer.from('{"type":"event","payload":{"title":"Secret line"}}') },
+        { url: `${site}/b`, method: "GET", body: null },
+      ],
+      site,
+      secrets,
+    );
+    expect(leaks).toHaveLength(2);
+    expect(leaks.join("\n")).toContain("document text");
+  });
+
   test("allows harmless analytics events and flags anything else", () => {
     const send = `${ANALYTICS_ORIGIN}/api/send`;
     const body = (value: unknown) => Buffer.from(JSON.stringify(value));

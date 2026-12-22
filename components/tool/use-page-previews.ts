@@ -5,7 +5,7 @@ import type { PdfPreview, ThumbnailFailure } from "@/lib/browser/pdf-thumbnail";
 
 export type DocumentState =
   | { status: "loading" }
-  | { status: "ready"; pageCount: number }
+  | { status: "ready"; pageCount: number; canCopy: boolean }
   | { status: "error"; reason: ThumbnailFailure };
 
 export type PageState = { status: "ready"; url: string; width: number; height: number } | { status: "error" };
@@ -47,7 +47,7 @@ class PagePreviewQueue {
         return;
       }
       this.#preview = preview;
-      this.onDocument({ status: "ready", pageCount: preview.pageCount });
+      this.onDocument({ status: "ready", pageCount: preview.pageCount, canCopy: preview.canCopy });
       void this.#pump();
     } catch {
       // pdf.js failed to load (e.g. offline before it was cached).

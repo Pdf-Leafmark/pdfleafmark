@@ -88,7 +88,7 @@ export const TOOLS: readonly Tool[] = [
     name: "Extract text",
     description: "Copy the text out of a PDF as plain text.",
     group: "Convert / Extract",
-    available: false,
+    available: true,
   },
   {
     slug: "ocr-pdf",

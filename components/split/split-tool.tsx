@@ -8,11 +8,11 @@ import { ErrorMessage, ProgressPanel, ResultPanel } from "@/components/tool/stat
 import { trackToolEvent } from "@/lib/analytics/track";
 import { formatFileSize } from "@/lib/format";
 import { MAX_SPLIT_BYTES, partitionPdfFiles } from "@/lib/files";
-import { formatPageRanges, pageRangeErrorMessage, parsePageRanges, selectedPages } from "@/lib/pdf/page-ranges";
+import { pageRangeErrorMessage, parsePageRanges, selectedPages, togglePage } from "@/lib/pdf/page-ranges";
 import { planSplit, type SplitMode, type SplitPlan } from "@/lib/pdf/split-plan";
 import type { SplitRun, SplitRunError } from "@/lib/browser/split-client";
 import { cn } from "@/lib/utils";
-import { PageGrid } from "./page-grid";
+import { PageGrid } from "@/components/tool/page-grid";
 import { usePagePreviews } from "@/components/tool/use-page-previews";
 
 interface Output {
@@ -126,14 +126,10 @@ export function SplitTool() {
 
   const toggle = useCallback(
     (index: number) => {
-      const current = parsePageRanges(latestRangeText.current, pageCount);
-      const next = current.ok ? selectedPages(current.ranges) : new Set<number>();
-      const adding = !next.has(index);
-      if (adding) next.add(index);
-      else next.delete(index);
-      updateRangeText(formatPageRanges(next));
+      const { text: next, added, count } = togglePage(latestRangeText.current, index, pageCount);
+      updateRangeText(next);
       setAnnouncement(
-        `Page ${index + 1} ${adding ? "selected" : "unselected"}. ${plural(next.size, "page", "pages")} selected.`,
+        `Page ${index + 1} ${added ? "selected" : "unselected"}. ${plural(count, "page", "pages")} selected.`,
       );
     },
     [pageCount, updateRangeText],

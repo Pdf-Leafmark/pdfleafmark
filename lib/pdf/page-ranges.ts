@@ -86,6 +86,18 @@ export function formatPageRanges(indices: Iterable<number>): string {
   return parts.join(", ");
 }
 
+/**
+ * Adds a 0-based page to the range text, or removes it if it is already there. Text that is
+ * not valid yet counts as no pages. `count` is how many pages are selected afterwards.
+ */
+export function togglePage(text: string, index: number, pageCount: number): { text: string; added: boolean; count: number } {
+  const current = parsePageRanges(text, pageCount);
+  const pages = current.ok ? selectedPages(current.ranges) : new Set<number>();
+  const added = !pages.delete(index);
+  if (added) pages.add(index);
+  return { text: formatPageRanges(pages), added, count: pages.size };
+}
+
 /** What went wrong and what to do next. The token is the user's own input, shown as plain text. */
 export function pageRangeErrorMessage(error: PageRangeError, pageCount: number): string {
   const pages = `This PDF has ${pageCount} ${pageCount === 1 ? "page" : "pages"}.`;
