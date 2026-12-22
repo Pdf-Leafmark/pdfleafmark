@@ -6,12 +6,12 @@
  * No dependencies. Not for production: Cloudflare Pages serves the site.
  */
 import { createReadStream } from "node:fs";
-import { readFile, stat } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 import http from "node:http";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-const ROOT = path.resolve(process.argv[2] ?? "out");
+const ROOT = path.resolve("out");
 const PORT = Number(process.env.PORT ?? 4173);
 
 const TYPES = {
@@ -80,6 +80,23 @@ async function resolveFile(urlPath) {
   return null;
 }
 
+/** Maps each built route without its trailing slash to its canonical path: /privacy -> /privacy/. */
+async function findRedirects() {
+  const redirects = new Map();
+  let files = [];
+  try {
+    files = await readdir(ROOT, { recursive: true });
+  } catch {
+    console.warn("serve-out: output folder not found, run `pnpm build` first");
+  }
+  for (const file of files) {
+    if (path.basename(file) !== "index.html" || file === "index.html") continue;
+    const route = `/${path.dirname(file).split(path.sep).join("/")}`;
+    redirects.set(route, `${route}/`);
+  }
+  return redirects;
+}
+
 async function start() {
   let rules = [];
   try {
@@ -88,11 +105,15 @@ async function start() {
     console.warn("serve-out: no _headers file found, serving without custom headers");
   }
 
+  const redirects = await findRedirects();
+
   const server = http.createServer(async (req, res) => {
     const urlPath = new URL(req.url ?? "/", "http://localhost").pathname;
-    // Like Cloudflare Pages: /privacy -> /privacy/
-    if (!urlPath.endsWith("/") && !path.extname(urlPath) && (await resolveFile(urlPath + "/"))) {
-      res.writeHead(308, { Location: urlPath + "/" }).end();
+    // Like Cloudflare Pages: /privacy -> /privacy/. The target comes from the build output, not the
+    // request, so a crafted path such as //x//evil.com/... cannot redirect to another site.
+    const redirect = redirects.get(urlPath);
+    if (redirect) {
+      res.writeHead(308, { Location: redirect }).end();
       return;
     }
     const file = await resolveFile(urlPath);
