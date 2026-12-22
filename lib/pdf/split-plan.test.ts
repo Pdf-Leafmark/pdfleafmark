@@ -122,7 +122,7 @@ describe("safeBaseName", () => {
     ["a\\b:c*d?e\"f<g>h|i.pdf", "a-b-c-d-e-f-g-h-i"],
     ["tab\there\nnew.pdf", "tab-here-new"],
     ["  many   spaces  .pdf", "many spaces"],
-    ["evil‮fdp.exe.pdf", "evil-fdp.exe"],
+    ["evil\u202efdp.exe.pdf", "evil-fdp.exe"],
     [".pdf", "document"],
     ["   .pdf", "document"],
     ["...", "document"],

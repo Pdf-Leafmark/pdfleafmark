@@ -38,8 +38,8 @@ const MAX_BASE_LENGTH = 80;
 const MAX_LABEL_LENGTH = 40;
 
 // Path separators and characters Windows does not allow, control characters, and bidi controls
-// (which can make "evil‮fdp.exe" display as "evilexe.pdf").
-const UNSAFE = /[\\/:*?"<>|\u0000-\u001f\u007f‎‏‪-‮⁦-⁩]/g;
+// (which can make "evil\u202efdp.exe" display as "evilexe.pdf").
+const UNSAFE = /[\\/:*?"<>|\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
 
 /** A file-name stem that is safe to use in a download name, from an untrusted file name. */
 export function safeBaseName(fileName: string): string {
