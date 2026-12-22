@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { PDFDocument, type PDFRawStream } from "pdf-lib";
 
@@ -13,6 +14,23 @@ export async function watchConsole(page: Page) {
     });
   });
   return errors;
+}
+
+/** Replaces the clipboard, which needs different permissions in each browser. Returns what was copied last. */
+export async function stubClipboard(page: Page, { refuse = false } = {}) {
+  await page.addInitScript((refuses) => {
+    const w = window as unknown as { __copied: string | null };
+    w.__copied = null;
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        writeText: async (text: string) => {
+          if (refuses) throw new DOMException("refused", "NotAllowedError");
+          w.__copied = text;
+        },
+      },
+    });
+  }, refuse);
+  return () => page.evaluate(() => (window as unknown as { __copied: string | null }).__copied);
 }
 
 /** The label drawn on each page by the fixture (e.g. "A p1"), read from the page's content stream. */
@@ -45,6 +63,11 @@ export function makePdf(label: string, pages = 1, rgb: [number, number, number] 
     objects[id + 1] = `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`;
   });
 
+  return assemblePdf(objects);
+}
+
+/** Joins numbered objects (1-based) into a PDF with a valid cross-reference table. */
+function assemblePdf(objects: readonly string[], trailer = ""): Buffer {
   let out = "%PDF-1.7\n";
   const offsets: number[] = [];
   for (let id = 1; id < objects.length; id++) {
@@ -54,7 +77,7 @@ export function makePdf(label: string, pages = 1, rgb: [number, number, number] 
   const xref = out.length;
   out += `xref\n0 ${objects.length}\n0000000000 65535 f \n`;
   for (let id = 1; id < objects.length; id++) out += `${String(offsets[id]).padStart(10, "0")} 00000 n \n`;
-  out += `trailer\n<< /Size ${objects.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  out += `trailer\n<< /Size ${objects.length} /Root 1 0 R ${trailer} >>\nstartxref\n${xref}\n%%EOF\n`;
   return Buffer.from(out, "latin1");
 }
 
@@ -63,6 +86,78 @@ export const pdfFile = (name: string, pages = 1, rgb?: [number, number, number])
   mimeType: "application/pdf",
   buffer: makePdf(name.replace(/\.pdf$/i, "").toUpperCase(), pages, rgb),
 });
+
+/**
+ * A PDF with the given lines of text on each page. "" leaves a line's height empty, and a page
+ * with no lines has only a drawing, like a scan. With `forbidCopy` the file is encrypted so that
+ * it opens without a password but its permissions do not allow copying text.
+ */
+export function makeTextPdf(pages: readonly (readonly string[])[], { forbidCopy = false } = {}): Buffer {
+  const security = forbidCopy ? noCopySecurity() : null;
+  const objects: string[] = [];
+  objects[1] = "<< /Type /Catalog /Pages 2 0 R >>";
+  objects[2] = `<< /Type /Pages /Kids [${pages.map((_, i) => `${4 + i * 2} 0 R`).join(" ")}] /Count ${pages.length} >>`;
+  objects[3] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>";
+  pages.forEach((lines, i) => {
+    const id = 4 + i * 2;
+    const text = lines
+      .map((line, n) => (line ? `BT /F1 14 Tf 60 ${760 - n * 18} Td (${line}) Tj ET` : ""))
+      .join("\n");
+    const plain = `0.8 g 60 100 200 80 re f 0 g\n${text}`;
+    const stream = security ? security.encrypt(id + 1, plain) : plain;
+    objects[id] =
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${id + 1} 0 R >>`;
+    objects[id + 1] = `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`;
+  });
+  return assemblePdf(objects, security?.trailer);
+}
+
+/** Standard PDF security (revision 2, 40-bit) with an empty user password and copying switched off. Test data only. */
+function noCopySecurity() {
+  const pad = Buffer.from("28bf4e5e4e758a4164004e56fffa01082e2e00b6d0683e802f0ca9fe6453697a", "hex");
+  const id = Buffer.alloc(16, 7);
+  const permissions = -20; // every permission except bit 5 (copy)
+  const p = Buffer.alloc(4);
+  p.writeInt32LE(permissions);
+  const md5 = (...parts: Buffer[]) => createHash("md5").update(Buffer.concat(parts)).digest();
+  const owner = rc4(md5(pad).subarray(0, 5), pad);
+  const key = md5(pad, owner, p, id).subarray(0, 5);
+  const user = rc4(key, pad);
+  return {
+    trailer:
+      `/ID [<${id.toString("hex")}> <${id.toString("hex")}>] /Encrypt << /Filter /Standard /V 1 /R 2 /Length 40 ` +
+      `/P ${permissions} /O <${owner.toString("hex")}> /U <${user.toString("hex")}> >>`,
+    encrypt: (objectId: number, text: string) => {
+      const suffix = Buffer.from([objectId & 255, (objectId >> 8) & 255, (objectId >> 16) & 255, 0, 0]);
+      return rc4(md5(key, suffix).subarray(0, 10), Buffer.from(text, "latin1")).toString("latin1");
+    },
+  };
+}
+
+/** RC4, which old PDF encryption needs and current OpenSSL no longer offers. */
+function rc4(key: Buffer, data: Buffer): Buffer {
+  const s = Array.from({ length: 256 }, (_, i) => i);
+  for (let i = 0, j = 0; i < 256; i++) {
+    j = (j + s[i] + key[i % key.length]) & 255;
+    [s[i], s[j]] = [s[j], s[i]];
+  }
+  let i = 0;
+  let j = 0;
+  return Buffer.from(
+    data.map((byte) => {
+      i = (i + 1) & 255;
+      j = (j + s[i]) & 255;
+      [s[i], s[j]] = [s[j], s[i]];
+      return byte ^ s[(s[i] + s[j]) & 255];
+    }),
+  );
+}
+
+export const textPdfFile = (
+  name: string,
+  pages: readonly (readonly string[])[],
+  options?: { forbidCopy?: boolean },
+) => ({ name, mimeType: "application/pdf", buffer: makeTextPdf(pages, options) });
 
 /** Has a PDF header but nothing a parser can use. */
 export const corruptPdfFile = (name: string) => ({

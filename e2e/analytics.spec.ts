@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { pdfFile } from "./fixtures";
+import { pdfFile, stubClipboard, textPdfFile } from "./fixtures";
 import { ANALYTICS_ORIGIN, guardNetwork } from "./network-guard";
 import { ROUTES } from "./routes";
 
@@ -144,6 +144,63 @@ test.describe("analytics", () => {
     expect(await events()).toEqual([
       ["organize-pdf-started", { tool: "organize-pdf", pages: "1-10" }],
       ["organize-pdf-cancelled", { tool: "organize-pdf", pages: "1-10" }],
+    ]);
+  });
+
+  test("extract-text reports started, completed, copied and downloaded, never the text", async ({ page, baseURL }) => {
+    const guard = guardNetwork(page, new URL(baseURL!).origin);
+    const events = await recordAnalytics(page);
+    await stubClipboard(page);
+
+    await page.goto("/extract-text/");
+    await page.locator('input[type="file"]').setInputFiles(textPdfFile("secret-report.pdf", [["Secret line"], ["More"]]));
+    await page.getByRole("button", { name: "Extract text" }).click();
+    await expect(page.getByLabel("Extracted text")).toHaveValue("Secret line\n\nMore");
+    await page.getByRole("button", { name: "Copy all" }).click();
+    await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
+    const downloadPromise = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download .txt" }).click();
+    await downloadPromise;
+
+    const data = { tool: "extract-text", pages: "1-10" };
+    expect(await events()).toEqual([
+      ["extract-text-started", data],
+      ["extract-text-completed", data],
+      ["extract-text-copied", data],
+      ["extract-text-downloaded", data],
+    ]);
+    expect(guard.leaks(["Secret line", "secret-report"])).toEqual([]);
+  });
+
+  test("extract-text reports pages without text as a no-text failure", async ({ page }) => {
+    const events = await recordAnalytics(page);
+
+    await page.goto("/extract-text/");
+    await page.locator('input[type="file"]').setInputFiles(textPdfFile("scan.pdf", [[], []]));
+    await page.getByRole("button", { name: "Extract text" }).click();
+    await expect(page.getByText("These pages have no selectable text.")).toBeVisible();
+
+    expect(await events()).toEqual([
+      ["extract-text-started", { tool: "extract-text", pages: "1-10" }],
+      ["extract-text-failed", { tool: "extract-text", pages: "1-10", reason: "no-text" }],
+    ]);
+  });
+
+  test("extract-text reports a cancel", async ({ page }) => {
+    const events = await recordAnalytics(page);
+
+    await page.goto("/extract-text/");
+    await page.locator('input[type="file"]').setInputFiles(textPdfFile("a.pdf", [["One"]]));
+    await expect(page.getByRole("button", { name: "Extract text" })).toBeEnabled();
+    // Hold back the extraction code, so the run stays active until it is cancelled.
+    await page.route("**/_next/static/**", () => {});
+    await page.getByRole("button", { name: "Extract text" }).click();
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByRole("button", { name: "Extract text" })).toBeVisible();
+
+    expect(await events()).toEqual([
+      ["extract-text-started", { tool: "extract-text", pages: "1-10" }],
+      ["extract-text-cancelled", { tool: "extract-text", pages: "1-10" }],
     ]);
   });
 

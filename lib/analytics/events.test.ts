@@ -86,6 +86,18 @@ describe("toolEvent", () => {
     });
   });
 
+  it("builds extract-text events, including copies and pages without text", () => {
+    expect(toolEvent("extract-text", "copied", { pages: 14 })).toEqual({
+      name: "extract-text-copied",
+      data: { tool: "extract-text", pages: "11-50" },
+    });
+    expect(toolEvent("extract-text", "failed", { pages: 3, reason: "no-text" }).data).toEqual({
+      tool: "extract-text",
+      pages: "1-10",
+      reason: "no-text",
+    });
+  });
+
   it("includes only the counts it is given", () => {
     expect(toolEvent("merge-pdf", "started", { files: 2 }).data).toEqual({ tool: "merge-pdf", files: "2" });
     expect(toolEvent("merge-pdf", "cancelled").data).toEqual({ tool: "merge-pdf" });

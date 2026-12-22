@@ -45,6 +45,9 @@ export const MAX_SPLIT_BYTES = 300 * 1024 * 1024;
 /** Largest file the organize tool accepts. The worker holds the input, pdf-lib's object model and the output at once; same budget as split. */
 export const MAX_ORGANIZE_BYTES = 300 * 1024 * 1024;
 
+/** Largest file the extract tool accepts. pdf.js holds the whole input in memory; same budget as the other tools. */
+export const MAX_EXTRACT_BYTES = 300 * 1024 * 1024;
+
 /**
  * Splits newly selected files into those that fit under `limit` together with `usedBytes`
  * already selected, and those that do not. Files are taken in order; once one does not fit,

@@ -12,7 +12,7 @@ import { formatPageRanges, pageRangeErrorMessage, parsePageRanges, selectedPages
 import { planSplit, type SplitMode, type SplitPlan } from "@/lib/pdf/split-plan";
 import type { SplitRun, SplitRunError } from "@/lib/browser/split-client";
 import { cn } from "@/lib/utils";
-import { PageGrid } from "./page-grid";
+import { PageGrid } from "@/components/tool/page-grid";
 import { usePagePreviews } from "@/components/tool/use-page-previews";
 
 interface Output {

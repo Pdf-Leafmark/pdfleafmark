@@ -64,8 +64,16 @@ export interface RecordedRequest {
   body: Buffer | null;
 }
 
-/** Returns a description of every request that breaks the privacy rules. Pure, so it can be tested directly. */
-export function findLeaks(requests: readonly RecordedRequest[], siteOrigin: string): string[] {
+/**
+ * Returns a description of every request that breaks the privacy rules. Pure, so it can be tested
+ * directly. `secrets` are strings from the test's document (text, file name) that no request may
+ * carry, in its URL or its body.
+ */
+export function findLeaks(
+  requests: readonly RecordedRequest[],
+  siteOrigin: string,
+  secrets: readonly string[] = [],
+): string[] {
   const allowed = new Set([siteOrigin, ...ALLOWED_EXTRA_ORIGINS]);
   const leaks: string[] = [];
   for (const { url, method, body } of requests) {
@@ -75,6 +83,11 @@ export function findLeaks(requests: readonly RecordedRequest[], siteOrigin: stri
     if (origin === ANALYTICS_ORIGIN) {
       const problem = analyticsBodyProblem(body);
       if (problem) leaks.push(`${method} ${url}: analytics ${problem}`);
+    }
+    for (const secret of secrets) {
+      if (body?.includes(secret) || url.includes(secret) || url.includes(encodeURIComponent(secret))) {
+        leaks.push(`${method} ${url}: request contains document text or a file name`);
+      }
     }
     if (body?.includes("%PDF")) leaks.push(`${method} ${url}: request body contains PDF data`);
     if (["POST", "PUT", "PATCH"].includes(method) && body && body.length > 0 && origin === siteOrigin) {
@@ -90,5 +103,5 @@ export function guardNetwork(page: Page, siteOrigin: string) {
   page.on("request", (req: Request) => {
     requests.push({ url: req.url(), method: req.method(), body: req.postDataBuffer() });
   });
-  return { requests, leaks: () => findLeaks(requests, siteOrigin) };
+  return { requests, leaks: (secrets?: readonly string[]) => findLeaks(requests, siteOrigin, secrets) };
 }
