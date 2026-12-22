@@ -6,6 +6,7 @@ import {
   rangeIndices,
   selectedPages,
   type PageRangeError,
+  togglePage,
 } from "./page-ranges";
 
 const ok = (input: string, pageCount = 10) => {
@@ -129,6 +130,21 @@ describe("formatPageRanges", () => {
   it("round-trips through parsePageRanges", () => {
     const pages = new Set([0, 2, 3, 4, 9]);
     expect(selectedPages(ok(formatPageRanges(pages)))).toEqual(pages);
+  });
+});
+
+describe("togglePage", () => {
+  it.each([
+    ["adds a page to empty text", "", 1, { text: "2", added: true, count: 1 }],
+    ["adds a page in order", "4", 1, { text: "2, 4", added: true, count: 2 }],
+    ["merges neighbours into a range", "1, 3", 1, { text: "1-3", added: true, count: 3 }],
+    ["removes the only page", "2", 1, { text: "", added: false, count: 0 }],
+    ["splits a range", "1-5", 2, { text: "1-2, 4-5", added: false, count: 4 }],
+    ["handles an open-ended range", "3-", 4, { text: "3-4, 6-8", added: false, count: 5 }],
+    ["removes a repeated page completely", "2, 2, 5", 1, { text: "5", added: false, count: 1 }],
+    ["treats invalid text as no pages", "abc", 0, { text: "1", added: true, count: 1 }],
+  ])("%s", (_name, text, index, expected) => {
+    expect(togglePage(text, index, 8)).toEqual(expected);
   });
 });
 

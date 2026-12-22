@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ExtractTool } from "@/components/extract/extract-tool";
+import { SELECT_PDF_STEP, privacyFaq, sizeLimitFaq } from "@/components/tool/tool-copy";
 import { ToolPage } from "@/components/tool/tool-page";
 
 export const metadata: Metadata = {
@@ -9,7 +10,7 @@ export const metadata: Metadata = {
 };
 
 const STEPS = [
-  { title: "Select your PDF", text: "Choose a PDF file, or drop it onto the box above. You'll see a preview of every page." },
+  SELECT_PDF_STEP,
   {
     title: "Choose the pages",
     text: "Tap the pages you want or type ranges such as 1-3, 5. Choose nothing to get the text of every page.",
@@ -18,11 +19,7 @@ const STEPS = [
 ] as const;
 
 const FAQS = [
-  {
-    question: "Is my PDF sent to a server?",
-    answer:
-      "No. Your browser reads the file from your device and extracts the text inside this tab. Nothing is sent to us or anyone else, so neither the file nor its text leaves your device.",
-  },
+  privacyFaq("extracts the text", "so neither the file nor its text leaves your device"),
   {
     question: "Why does my PDF have no text?",
     answer:
@@ -43,11 +40,7 @@ const FAQS = [
     answer:
       "Not if the PDF needs a password or its settings don't allow copying. Remove the password in a PDF reader first, or ask the person who made the file for a version you can copy from.",
   },
-  {
-    question: "Is there a size limit?",
-    answer:
-      "Everything happens in your browser's memory, so a file can be up to 300 MB. Very large files can be slow on phones and older computers.",
-  },
+  sizeLimitFaq(),
 ] as const;
 
 export default function ExtractTextPage() {

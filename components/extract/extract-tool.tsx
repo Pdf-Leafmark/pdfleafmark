@@ -18,6 +18,7 @@ import {
   parsePageRanges,
   rangeIndices,
   selectedPages,
+  togglePage,
 } from "@/lib/pdf/page-ranges";
 import { cn } from "@/lib/utils";
 
@@ -125,13 +126,9 @@ export function ExtractTool() {
 
   const toggle = useCallback(
     (index: number) => {
-      const current = parsePageRanges(latestRangeText.current, pageCount);
-      const next = current.ok ? selectedPages(current.ranges) : new Set<number>();
-      const adding = !next.has(index);
-      if (adding) next.add(index);
-      else next.delete(index);
-      updateRangeText(formatPageRanges(next));
-      setAnnouncement(`Page ${index + 1} ${adding ? "selected" : "unselected"}. ${pagesText(next.size)} selected.`);
+      const { text: next, added, count } = togglePage(latestRangeText.current, index, pageCount);
+      updateRangeText(next);
+      setAnnouncement(`Page ${index + 1} ${added ? "selected" : "unselected"}. ${pagesText(count)} selected.`);
     },
     [pageCount, updateRangeText],
   );
