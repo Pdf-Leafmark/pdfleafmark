@@ -11,7 +11,7 @@ import http from "node:http";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-const ROOT = path.resolve(process.argv[2] ?? "out");
+const ROOT = path.resolve("out");
 const PORT = Number(process.env.PORT ?? 4173);
 
 const TYPES = {
