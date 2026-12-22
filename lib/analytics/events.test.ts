@@ -86,6 +86,13 @@ describe("toolEvent", () => {
     });
   });
 
+  it("builds rotate events from the page count, with no file count", () => {
+    expect(toolEvent("rotate-pdf", "completed", { pages: 60 })).toEqual({
+      name: "rotate-pdf-completed",
+      data: { tool: "rotate-pdf", pages: "51-200" },
+    });
+  });
+
   it("builds extract-text events, including copies and pages without text", () => {
     expect(toolEvent("extract-text", "copied", { pages: 14 })).toEqual({
       name: "extract-text-copied",

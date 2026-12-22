@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { PDFDocument } from "pdf-lib";
-import { OrganizeError, organizePdf, type OrganizePage, type Rotation } from "./organize";
+import { OrganizeError, organizePdf, type OrganizePage } from "./organize";
+import type { Rotation } from "./rotation";
 import { corruptPdf, makeEncryptedPdf, makeNumberedPdf, makePdf, notAPdf, pageWidths } from "./test-fixtures";
 
 async function expectOrganizeError(promise: Promise<unknown>, reason: string) {

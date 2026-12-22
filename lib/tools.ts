@@ -46,7 +46,7 @@ export const TOOLS: readonly Tool[] = [
     name: "Rotate PDF",
     description: "Turn single pages or the whole document the right way up.",
     group: "Organize",
-    available: false,
+    available: true,
   },
   {
     slug: "compress-pdf",

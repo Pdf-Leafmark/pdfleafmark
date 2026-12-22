@@ -3,6 +3,7 @@
  * the page. Started per split by lib/browser/split-client.ts and terminated afterwards, which
  * frees all of its memory. It makes no network requests.
  */
+import { ownBuffer } from "@/lib/pdf/own-buffer";
 import { SplitError, splitPdf } from "@/lib/pdf/split";
 import { isSplitRequest, type SplitResponse } from "@/lib/pdf/split-messages";
 import { zipFiles } from "@/lib/pdf/zip";
@@ -12,13 +13,6 @@ const scope = self as unknown as Worker;
 
 function reply(message: SplitResponse, transfer: Transferable[] = []) {
   scope.postMessage(message, transfer);
-}
-
-/** An ArrayBuffer of exactly the bytes' length, without copying when possible. */
-function ownBuffer(bytes: Uint8Array): ArrayBuffer {
-  return bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength
-    ? (bytes.buffer as ArrayBuffer)
-    : bytes.slice().buffer;
 }
 
 scope.addEventListener("message", async (event: MessageEvent<unknown>) => {
