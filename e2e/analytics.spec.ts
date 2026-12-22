@@ -147,6 +147,47 @@ test.describe("analytics", () => {
     ]);
   });
 
+  test("rotate reports the page bucket only, never angles or chosen pages", async ({ page, baseURL }) => {
+    const guard = guardNetwork(page, new URL(baseURL!).origin);
+    const events = await recordAnalytics(page);
+    const save = page.getByRole("button", { name: "Save PDF" });
+
+    await page.goto("/rotate-pdf/");
+    await page.locator('input[type="file"]').setInputFiles(pdfFile("secret-report.pdf", 12));
+    await page.getByRole("radio", { name: "Odd" }).check();
+    await page.getByRole("button", { name: "Rotate left" }).click();
+    await save.click();
+    const downloadPromise = page.waitForEvent("download");
+    await page.getByRole("link", { name: "Download secret-report-rotated.pdf" }).click();
+    await downloadPromise;
+
+    const data = { tool: "rotate-pdf", pages: "11-50" };
+    expect(await events()).toEqual([
+      ["rotate-pdf-started", data],
+      ["rotate-pdf-completed", data],
+      ["rotate-pdf-downloaded", data],
+    ]);
+    expect(guard.leaks(["secret-report"])).toEqual([]);
+  });
+
+  test("rotate reports a cancel", async ({ page }) => {
+    const events = await recordAnalytics(page);
+
+    await page.goto("/rotate-pdf/");
+    await page.locator('input[type="file"]').setInputFiles(pdfFile("a.pdf", 2));
+    await page.getByRole("button", { name: "Rotate right" }).click();
+    // Hold back the rotate code and worker, so saving stays running until it is cancelled.
+    await page.route("**/_next/static/**", () => {});
+    await page.getByRole("button", { name: "Save PDF" }).click();
+    await page.getByRole("button", { name: "Cancel" }).click();
+
+    const data = { tool: "rotate-pdf", pages: "1-10" };
+    expect(await events()).toEqual([
+      ["rotate-pdf-started", data],
+      ["rotate-pdf-cancelled", data],
+    ]);
+  });
+
   test("extract-text reports started, completed, copied and downloaded, never the text", async ({ page, baseURL }) => {
     const guard = guardNetwork(page, new URL(baseURL!).origin);
     const events = await recordAnalytics(page);

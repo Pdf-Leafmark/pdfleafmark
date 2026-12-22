@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PdfPreview, ThumbnailFailure } from "@/lib/browser/pdf-thumbnail";
+import type { PageSize } from "@/lib/pdf/rotate-plan";
 
 export type DocumentState =
   | { status: "loading" }
@@ -63,6 +64,16 @@ class PagePreviewQueue {
     void this.#pump();
   }
 
+  /** Every page's size as shown, or null if the document is closed or cannot be read. */
+  async sizes(): Promise<(PageSize | null)[] | null> {
+    try {
+      const sizes = (await this.#preview?.pageSizes()) ?? null;
+      return this.#disposed ? null : sizes;
+    } catch {
+      return null;
+    }
+  }
+
   dispose() {
     this.#disposed = true;
     for (const page of this.#pages.values()) if (page.status === "ready") URL.revokeObjectURL(page.url);
@@ -99,7 +110,7 @@ class PagePreviewQueue {
   }
 }
 
-/** The opened document's state, the rendered page previews (by 0-based index), and a way to ask for one. */
+/** The opened document's state, the rendered page previews (by 0-based index), a way to ask for one, and a way to read all page sizes. */
 export function usePagePreviews(file: Blob | null, width: number) {
   const [doc, setDoc] = useState<DocumentState>({ status: "loading" });
   const [pages, setPages] = useState<Record<number, PageState>>({});
@@ -120,5 +131,7 @@ export function usePagePreviews(file: Blob | null, width: number) {
 
   const request = useCallback((index: number) => queue.current?.request(index), []);
 
-  return { doc, pages, request };
+  const readSizes = useCallback(async () => (await queue.current?.sizes()) ?? null, []);
+
+  return { doc, pages, request, readSizes };
 }

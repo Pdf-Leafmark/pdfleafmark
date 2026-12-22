@@ -6,19 +6,13 @@
  */
 import { OrganizeError, organizePdf } from "@/lib/pdf/organize";
 import { isOrganizeRequest, type OrganizeResponse } from "@/lib/pdf/organize-messages";
+import { ownBuffer } from "@/lib/pdf/own-buffer";
 
 // Typed as Worker to avoid pulling the "webworker" lib into a project that uses "dom".
 const scope = self as unknown as Worker;
 
 function reply(message: OrganizeResponse, transfer: Transferable[] = []) {
   scope.postMessage(message, transfer);
-}
-
-/** An ArrayBuffer of exactly the bytes' length, without copying when possible. */
-function ownBuffer(bytes: Uint8Array): ArrayBuffer {
-  return bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength
-    ? (bytes.buffer as ArrayBuffer)
-    : bytes.slice().buffer;
 }
 
 scope.addEventListener("message", async (event: MessageEvent<unknown>) => {

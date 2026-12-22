@@ -1,3 +1,5 @@
+import { formatFileSize } from "./format";
+
 /** Minimal shape of a selected file, so this module works without the DOM `File` type in tests. */
 export interface FileLike {
   name: string;
@@ -18,6 +20,33 @@ export function partitionPdfFiles<T extends FileLike>(files: readonly T[]): { pd
   const rejected: T[] = [];
   for (const file of files) (looksLikePdf(file) ? pdfs : rejected).push(file);
   return { pdfs, rejected };
+}
+
+/**
+ * The PDF to open in a tool that takes one at a time, and what to tell the user, if anything.
+ * @param does What the tool does, e.g. "organizes".
+ */
+export function pickOnePdf<T extends FileLike & { size: number }>(
+  files: readonly T[],
+  limit: number,
+  does: string,
+): { file: T | null; error: string | null } {
+  const { pdfs, rejected } = partitionPdfFiles(files);
+  const file = pdfs[0];
+  if (!file) {
+    const names = rejected.map((f) => f.name).join(", ");
+    return { file: null, error: `${names} ${rejected.length === 1 ? "is" : "are"} not a PDF. Choose a file that ends in .pdf.` };
+  }
+  if (file.size > limit) {
+    return {
+      file: null,
+      error: `${file.name} is over ${formatFileSize(limit)}, the largest file this tool can open in a browser tab. Try a smaller file.`,
+    };
+  }
+  return {
+    file,
+    error: files.length > 1 ? `This tool ${does} one PDF at a time, so only ${file.name} was opened.` : null,
+  };
 }
 
 /** Returns a copy of `items` with the item at `from` moved to `to`. Out-of-range moves return an unchanged copy. */
@@ -44,6 +73,9 @@ export const MAX_SPLIT_BYTES = 300 * 1024 * 1024;
 
 /** Largest file the organize tool accepts. The worker holds the input, pdf-lib's object model and the output at once; same budget as split. */
 export const MAX_ORGANIZE_BYTES = 300 * 1024 * 1024;
+
+/** Largest file the rotate tool accepts. The worker holds the input, pdf-lib's object model and the output at once; same budget as organize. */
+export const MAX_ROTATE_BYTES = 300 * 1024 * 1024;
 
 /** Largest file the extract tool accepts. pdf.js holds the whole input in memory; same budget as the other tools. */
 export const MAX_EXTRACT_BYTES = 300 * 1024 * 1024;
