@@ -38,3 +38,15 @@ for (const path of [...ROUTES.map((r) => r.path), "/does-not-exist/"]) {
     expect(headers["permissions-policy"]).toContain("camera=()");
   });
 }
+
+test("a route without its trailing slash redirects to the canonical path", async ({ request }) => {
+  const response = await request.get("/privacy", { maxRedirects: 0 });
+  expect(response.status()).toBe(308);
+  expect(response.headers()["location"]).toBe("/privacy/");
+});
+
+test("a crafted path cannot redirect to another site", async ({ request, baseURL }) => {
+  // Absolute URL, so that "//x" stays part of the path instead of being read as a host.
+  const response = await request.get(`${baseURL}//x//evil.com/%2e%2e%2fprivacy`, { maxRedirects: 0 });
+  expect(response.headers()["location"]).toBeUndefined();
+});

@@ -14,7 +14,7 @@
 import { copyFile, readdir } from "node:fs/promises";
 import path from "node:path";
 
-const OUT_DIR = path.resolve(process.argv[2] ?? "out");
+const OUT_DIR = path.resolve("out");
 
 const entries = await readdir(OUT_DIR, { withFileTypes: true, recursive: true });
 let copied = 0;

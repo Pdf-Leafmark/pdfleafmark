@@ -24,7 +24,7 @@ import { readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-const OUT_DIR = path.resolve(process.argv[2] ?? "out");
+const OUT_DIR = path.resolve("out");
 const HEADERS_FILE = path.join(OUT_DIR, "_headers");
 const PLACEHOLDER = "{{INLINE_SCRIPT_HASHES}}";
 const MAX_LINE = 2000; // Cloudflare Pages limit per _headers line
