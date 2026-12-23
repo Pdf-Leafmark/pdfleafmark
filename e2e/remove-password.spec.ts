@@ -212,7 +212,7 @@ test.describe("protected files in the other tools", () => {
     await expect(page.getByText("Your 2 PDFs are ready")).toBeVisible();
   });
 
-  for (const [device, width] of [["computer", 1280], ["phone", 390]] as const) {
+  for (const [device, width] of [["computer", 1280], ["phone", 390], ["small phone", 360]] as const) {
     test(`on a ${device}, the page below the tool stays still from landing to download`, async ({ browser, baseURL }) => {
       // Sized through the context, so the new tab gets the same size.
       const size = { baseURL, viewport: { width, height: 844 } };

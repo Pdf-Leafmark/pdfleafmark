@@ -165,3 +165,17 @@ export const corruptPdfFile = (name: string) => ({
   mimeType: "application/pdf",
   buffer: Buffer.from("%PDF-1.7\nthis is not really a pdf\n%%EOF\n"),
 });
+
+/** Holds back page previews until the returned function is called. Call it before page.goto(). */
+export async function holdPreviews(page: Page) {
+  await page.addInitScript(() => {
+    const toBlob = HTMLCanvasElement.prototype.toBlob;
+    const released = new Promise<void>((resolve) => {
+      window.addEventListener("test:release-previews", () => resolve(), { once: true });
+    });
+    HTMLCanvasElement.prototype.toBlob = function (...args) {
+      void released.then(() => toBlob.apply(this, args));
+    };
+  });
+  return () => page.evaluate(() => void window.dispatchEvent(new Event("test:release-previews")));
+}

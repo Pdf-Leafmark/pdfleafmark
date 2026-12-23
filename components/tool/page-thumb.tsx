@@ -18,10 +18,14 @@ export const rotateClass = (rotation: Rotation) =>
 /**
  * Square, fixed-size slot, so tiles do not jump when the preview arrives and a page turned on
  * its side still fits.
+ * Presses go through it to the button around it: browsers drop a click when the pressed element
+ * is replaced before the release, which happens when the preview arrives at that moment.
  */
 export function ThumbSlot({ children }: { children: ReactNode }) {
   return (
-    <div className="flex aspect-square w-full items-center justify-center overflow-hidden rounded bg-muted">{children}</div>
+    <div className="pointer-events-none flex aspect-square w-full items-center justify-center overflow-hidden rounded bg-muted">
+      {children}
+    </div>
   );
 }
 

@@ -254,7 +254,7 @@ function PasswordForm({ password, wrong, onChange, onSubmit }: PasswordFormProps
               autoCorrect="off"
               spellCheck={false}
               aria-invalid={wrong}
-              aria-describedby={wrong ? `${errorId} ${helpId}` : helpId}
+              aria-describedby={wrong ? errorId : helpId}
               // text-base keeps iOS Safari from zooming in on focus.
               className="h-12 w-full rounded-md border bg-background pr-20 pl-3 text-base focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none aria-invalid:border-destructive"
             />
@@ -272,14 +272,16 @@ function PasswordForm({ password, wrong, onChange, onSubmit }: PasswordFormProps
             Remove password
           </Button>
         </div>
-        {wrong && (
+        {/* One takes the other's place, so the form keeps its height and the page stays still. */}
+        {wrong ? (
           <p id={errorId} role="alert" className="text-sm text-destructive">
             {WRONG_PASSWORD}
           </p>
+        ) : (
+          <p id={helpId} className="text-sm text-muted-foreground">
+            The password is used on your device only. It is never saved or sent.
+          </p>
         )}
-        <p id={helpId} className="text-sm text-muted-foreground">
-          The password is used on your device only. It is never saved or sent.
-        </p>
       </form>
     </Panel>
   );
