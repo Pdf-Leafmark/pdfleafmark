@@ -104,7 +104,7 @@ Goal: **clean, fast, minimal and trustworthy.** Visitors arrive with one job (fo
 
 - **Tailwind CSS** for styling and **shadcn/ui** (Radix primitives) for components. shadcn components are copied into the repo, so there is no component library dependency to maintain, and Radix handles accessibility for dialogs, dropdowns, and tabs.
 - **lucide-react** for icons.
-- **`next/font`** to self-host one font. Do not load fonts or other assets from third-party CDNs (privacy and CSP).
+- **`next/font`** to self-host one font for the site. **Exception:** the watermark tool offers more fonts for the watermark text, listed in `components/watermark/fonts.ts`. They must use `preload: false`, so a font is downloaded only when a visitor chooses it, and must not be used for the site's own text. Do not load fonts or other assets from third-party CDNs (privacy and CSP).
 - **dnd-kit** for drag-and-drop reordering of files and pages.
 - Do not add another UI library, animation library, or icon set without asking.
 
@@ -242,6 +242,7 @@ The code is open so that anyone can confirm that no files are uploaded. AGPL kee
 - Keep `LICENSE` and `CONTRIBUTING.md` at the repository root. `package.json` must keep `"license": "AGPL-3.0-only"` and `"private": true` (the latter prevents accidentally publishing the site to npm). Do not change the license or its text.
 - **Dependency licenses must be AGPL-3.0 compatible.**
   - Allowed: MIT, ISC, BSD-2-Clause, BSD-3-Clause, Apache-2.0, 0BSD, Unlicense, CC0.
+  - Allowed for fonts only: OFL-1.1 (SIL Open Font License). Add each font's notice to `public/licenses/fonts.txt`, and do not modify or rename the fonts.
   - Ask before adding: MPL-2.0, LGPL, or anything not listed.
   - Do not add: proprietary, non-commercial, "source-available", or unknown-license packages, and GPL-2.0-only.
 - Because the project is AGPL, copyleft libraries such as Ghostscript or MuPDF are *license-compatible*, but still follow the dependency rules (justify them, check size and maintenance, and mention the license in the pull request). Prefer permissive libraries when they do the job.

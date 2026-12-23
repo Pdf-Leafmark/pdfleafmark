@@ -1,10 +1,12 @@
 "use client";
 
-import { useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { RotateCcwSquare, RotateCwSquare } from "lucide-react";
 import { DropZone } from "@/components/tool/drop-zone";
 import { FileCard } from "@/components/tool/file-card";
 import { editProblem } from "@/components/tool/open-problem";
+import { PageRangeField } from "@/components/tool/page-range-field";
+import { RadioPills } from "@/components/tool/radio-pills";
 import { SavePanel, useSaveRun } from "@/components/tool/save-run";
 import { ErrorMessage } from "@/components/tool/status-panels";
 import { usePagePreviews } from "@/components/tool/use-page-previews";
@@ -22,19 +24,18 @@ import {
 } from "@/lib/pdf/rotate-plan";
 import type { Rotation } from "@/lib/pdf/rotation";
 import { safeBaseName } from "@/lib/pdf/split-plan";
-import { cn } from "@/lib/utils";
 import { PageTurner } from "./page-turner";
 
 /** Preview bitmap width in device pixels: a ~150 px tile at up to 1.5x, sharp enough for a thumbnail. */
 const PREVIEW_WIDTH = 240;
 
-const PICKS: readonly { pick: PagePick; label: string }[] = [
-  { pick: "all", label: "All" },
-  { pick: "odd", label: "Odd" },
-  { pick: "even", label: "Even" },
-  { pick: "portrait", label: "Portrait" },
-  { pick: "landscape", label: "Landscape" },
-  { pick: "custom", label: "Custom range" },
+const PICKS: readonly { value: PagePick; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "odd", label: "Odd" },
+  { value: "even", label: "Even" },
+  { value: "portrait", label: "Portrait" },
+  { value: "landscape", label: "Landscape" },
+  { value: "custom", label: "Custom range" },
 ];
 
 const NO_PAGES: ReadonlySet<number> = new Set();
@@ -56,8 +57,6 @@ export function RotateTool() {
   const { doc, pages, request, readSizes } = usePagePreviews(file, PREVIEW_WIDTH);
   // Bumped by every pick, so page sizes that arrive late never change a newer choice.
   const pickCount = useRef(0);
-  const rangeInputId = useId();
-  const rangeHelpId = useId();
 
   const pageCount = doc.status === "ready" ? doc.pageCount : 0;
   const rotations = useMemo(() => turns ?? unturned(pageCount), [turns, pageCount]);
@@ -157,52 +156,15 @@ export function RotateTool() {
     }
     return (
       <>
-        <fieldset>
-          <legend className="mb-2 font-medium">Pages to turn</legend>
-          <div className="flex flex-wrap gap-2">
-            {PICKS.map((option) => (
-              <label
-                key={option.pick}
-                className={cn(
-                  "flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-4 text-sm font-medium has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50",
-                  pick === option.pick ? "border-primary bg-primary/5" : "bg-card hover:bg-accent",
-                )}
-              >
-                <input
-                  type="radio"
-                  name="rotate-pages"
-                  checked={pick === option.pick}
-                  onChange={() => void choose(option.pick)}
-                  className="size-4 accent-primary"
-                />
-                {option.label}
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        <RadioPills
+          legend="Pages to turn"
+          name="rotate-pages"
+          options={PICKS}
+          value={pick}
+          onChange={(next) => void choose(next)}
+        />
 
-        {pick === "custom" && (
-          <div className="flex max-w-md flex-col gap-1.5">
-            <label htmlFor={rangeInputId} className="font-medium">
-              Page range
-            </label>
-            <input
-              id={rangeInputId}
-              value={rangeText}
-              onChange={(e) => setRangeText(e.target.value)}
-              placeholder="For example 1-3, 5"
-              autoComplete="off"
-              spellCheck={false}
-              aria-invalid={rangeError !== null}
-              aria-describedby={rangeHelpId}
-              // text-base keeps iOS Safari from zooming in on focus.
-              className="h-11 rounded-md border bg-background px-3 text-base focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none aria-invalid:border-destructive"
-            />
-            <p id={rangeHelpId} className={cn("text-sm", rangeError ? "text-destructive" : "text-muted-foreground")}>
-              {rangeError ?? `Separate pages and ranges with commas. "8-" means page 8 to the end.`}
-            </p>
-          </div>
-        )}
+        {pick === "custom" && <PageRangeField value={rangeText} onChange={setRangeText} error={rangeError} />}
 
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" onClick={() => turn(chosen, "left")} disabled={chosen.size === 0}>

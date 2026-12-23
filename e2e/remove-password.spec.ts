@@ -160,7 +160,7 @@ test.describe("remove password", () => {
 test.describe("protected files in the other tools", () => {
   const link = (page: Page, name: RegExp) => page.getByRole("link", { name });
 
-  for (const path of ["/split-pdf/", "/organize-pdf/", "/rotate-pdf/", "/extract-text/"]) {
+  for (const path of ["/split-pdf/", "/organize-pdf/", "/rotate-pdf/", "/watermark-pdf/", "/extract-text/"]) {
     test(`${path} links to the remove password tool`, async ({ page }) => {
       await open(page, await lockedPdf(), path);
       await expect(page.getByRole("alert").filter({ hasText: "This PDF is password protected." })).toBeVisible();
@@ -170,7 +170,7 @@ test.describe("protected files in the other tools", () => {
     });
   }
 
-  for (const path of ["/split-pdf/", "/organize-pdf/", "/rotate-pdf/"]) {
+  for (const path of ["/split-pdf/", "/organize-pdf/", "/rotate-pdf/", "/watermark-pdf/"]) {
     test(`${path} says when a file has restrictions`, async ({ page }) => {
       await open(page, await restrictedPdf(), path);
       await expect(page.getByText("This PDF has restrictions that stop it")).toBeVisible();

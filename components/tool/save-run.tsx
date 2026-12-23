@@ -5,7 +5,7 @@ import { Download } from "lucide-react";
 import { ProtectedMessage } from "@/components/tool/open-problem";
 import { ProgressPanel, ResultPanel } from "@/components/tool/status-panels";
 import { Button } from "@/components/ui/button";
-import type { ToolSlug } from "@/lib/analytics/events";
+import type { MarkKind, ToolSlug } from "@/lib/analytics/events";
 import { trackToolEvent } from "@/lib/analytics/track";
 import { formatFileSize } from "@/lib/format";
 
@@ -27,6 +27,8 @@ interface SaveJob {
   name: string;
   /** Pages in the new PDF. Left out when they are only known afterwards. */
   pages?: number;
+  /** Watermark only: whether it is text or an image, for analytics. */
+  mark?: MarkKind;
   /** Loads the tool's client on first use, which keeps it (and its worker) out of the initial page load. */
   load: () => Promise<(onProgress: (fraction: number) => void) => PdfRun>;
 }
@@ -64,6 +66,8 @@ function saveErrorMessage(reason: string | undefined): string {
       return "This PDF has restrictions that stop it from being changed.";
     case "invalid":
       return "This PDF can't be read. It may be damaged. Try another file.";
+    case "image":
+      return "The watermark image can't be used. Choose another PNG or JPG file.";
     case "memory":
     case "worker":
       return "Your browser ran out of memory while saving. Try a smaller file, or use a computer instead of a phone.";
@@ -77,7 +81,8 @@ function saveErrorMessage(reason: string | undefined): string {
 export function useSaveRun({ tool, toolName, setError, announce, wording, onFailure }: SaveRunOptions) {
   const [phase, setPhase] = useState<SavePhase>({ kind: "editing" });
   const run = useRef<PdfRun | null>(null);
-  const jobPages = useRef<number | undefined>(undefined);
+  // What analytics is told about the current job.
+  const jobCounts = useRef<Pick<SaveJob, "pages" | "mark">>({});
   // Bumped by every save, cancel and start over, so a stale save never updates the UI.
   const generation = useRef(0);
 
@@ -91,10 +96,10 @@ export function useSaveRun({ tool, toolName, setError, announce, wording, onFail
     return () => URL.revokeObjectURL(resultUrl);
   }, [resultUrl]);
 
-  async function start({ name, pages, load }: SaveJob) {
+  async function start({ name, pages, mark, load }: SaveJob) {
     const token = ++generation.current;
-    const counts = { pages };
-    jobPages.current = pages;
+    const counts = { pages, mark };
+    jobCounts.current = counts;
     setError(null);
     setPhase({ kind: "saving", percent: 0 });
     announce(wording?.started ?? `Saving your ${pagesText(pages ?? 0)} PDF.`);
@@ -119,10 +124,10 @@ export function useSaveRun({ tool, toolName, setError, announce, wording, onFail
     try {
       const { blob, pageCount } = await current.result;
       if (generation.current !== token) return;
-      jobPages.current = pages ?? pageCount;
+      jobCounts.current = { pages: pages ?? pageCount, mark };
       setPhase({ kind: "done", name, url: URL.createObjectURL(blob), size: blob.size, pageCount });
       announce(`Done. Your ${pagesText(pageCount)} PDF is ready to download.`);
-      trackToolEvent(tool, "completed", { pages: jobPages.current });
+      trackToolEvent(tool, "completed", jobCounts.current);
     } catch (e) {
       if (generation.current !== token) return;
       const { reason } = e as { reason?: string };
@@ -148,7 +153,7 @@ export function useSaveRun({ tool, toolName, setError, announce, wording, onFail
   }
 
   function cancel() {
-    trackToolEvent(tool, "cancelled", { pages: jobPages.current });
+    trackToolEvent(tool, "cancelled", jobCounts.current);
     reset();
     announce(wording?.cancelled ?? "Saving cancelled. Your file and changes are still here.");
   }
@@ -158,7 +163,7 @@ export function useSaveRun({ tool, toolName, setError, announce, wording, onFail
     announce("Back to editing. Your changes are still here.");
   }
 
-  const onDownload = () => trackToolEvent(tool, "downloaded", { pages: jobPages.current });
+  const onDownload = () => trackToolEvent(tool, "downloaded", jobCounts.current);
 
   return { phase, start, reset, cancel, keepEditing, onDownload, wording };
 }

@@ -50,6 +50,7 @@ export default function PrivacyPage() {
           <li>
             a rough number of files (1, 2, 3-5, 6-10 or 11+) and pages (1-10, 11-50, 51-200 or 201+)
           </li>
+          <li>for Add watermark, whether the watermark was text or an image, never which text or image</li>
           <li>
             if it failed, the kind of problem (for example &quot;password protected&quot;, &quot;wrong
             password&quot;, &quot;out of memory&quot; or &quot;no text found&quot;)

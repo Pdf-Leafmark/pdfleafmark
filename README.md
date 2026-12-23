@@ -4,7 +4,7 @@
 
 PDF Leafmark lets you merge, split, and work with PDF files without uploading them anywhere. There is no backend: everything happens on your device, using JavaScript and WebAssembly in your browser. The source code is open so that anyone can check this claim.
 
-> **Status:** early development. Merge, split, organize pages (reorder, rotate, remove), rotate, remove passwords, and extract text are available; other tools are planned (see [Roadmap](#roadmap)).
+> **Status:** early development. Merge, split, organize pages (reorder, rotate, remove), rotate, remove passwords, watermark, and extract text are available; other tools are planned (see [Roadmap](#roadmap)).
 
 ## Why this exists
 
@@ -37,7 +37,8 @@ Planned tools (checked items are implemented):
 - [x] Rotate whole PDFs or chosen pages, keeping bookmarks and form fields
 - [x] Remove passwords and restrictions
 - [x] Extract text
-- [ ] Watermark and annotate
+- [x] Watermark with text or an image
+- [ ] Annotate
 - [ ] Fill forms
 - [ ] Compress
 - [ ] OCR for scanned documents
@@ -157,7 +158,7 @@ AI coding agents should read [AGENTS.md](AGENTS.md) (and [CLAUDE.md](CLAUDE.md) 
 
 1. Merge and split (done)
 2. Page reorder, rotate, and remove (done)
-3. Watermark, annotate, and form fill
+3. Watermark (done), annotate, and form fill
 4. Compress
 5. OCR
 
@@ -167,7 +168,7 @@ Copyright (C) 2026 Towhidul Bashar
 
 This project is licensed under the **GNU Affero General Public License v3.0 only** (`AGPL-3.0-only`). See [LICENSE](LICENSE) for the full text. In short: you may use, study, and modify the code, but if you run a modified version as a public service you must publish your changes under the same license.
 
-Third-party libraries keep their own licenses (MIT, ISC, Apache-2.0). Their notices are listed on the site's third-party licenses page.
+Third-party libraries keep their own licenses (MIT, ISC, Apache-2.0). Their notices are listed on the site's third-party licenses page. The fonts are under the SIL Open Font License; see [public/licenses/fonts.txt](public/licenses/fonts.txt).
 
 ### Trademarks
 

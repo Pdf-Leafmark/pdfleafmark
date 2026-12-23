@@ -67,7 +67,7 @@ export const TOOLS: readonly Tool[] = [
     name: "Add watermark",
     description: "Stamp text or an image across your pages.",
     group: "Edit",
-    available: false,
+    available: true,
   },
   {
     slug: "add-page-numbers",
