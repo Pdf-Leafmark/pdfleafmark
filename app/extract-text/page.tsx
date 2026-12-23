@@ -38,7 +38,7 @@ const FAQS = [
   {
     question: "Can I extract text from protected PDFs?",
     answer:
-      "Not if the PDF needs a password or its settings don't allow copying. Remove the password in a PDF reader first, or ask the person who made the file for a version you can copy from.",
+      "Yes, in two steps. If the PDF needs a password or its settings don't allow copying, unlock it with our Remove password tool, which also works on your device. Then select the unlocked copy here. Only do this if you have the right to copy from the file.",
   },
   sizeLimitFaq(),
 ] as const;

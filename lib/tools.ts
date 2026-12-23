@@ -49,6 +49,13 @@ export const TOOLS: readonly Tool[] = [
     available: true,
   },
   {
+    slug: "remove-pdf-password",
+    name: "Remove password",
+    description: "Save a copy of a protected PDF that opens without a password.",
+    group: "Edit",
+    available: true,
+  },
+  {
     slug: "compress-pdf",
     name: "Compress PDF",
     description: "Make a PDF smaller so it is easier to email or share.",
@@ -60,7 +67,7 @@ export const TOOLS: readonly Tool[] = [
     name: "Add watermark",
     description: "Stamp text or an image across your pages.",
     group: "Edit",
-    available: false,
+    available: true,
   },
   {
     slug: "add-page-numbers",

@@ -69,6 +69,8 @@ export function runExtract(
 }
 
 function failureOf(error: unknown): ExtractFailure {
-  if (error instanceof ThumbnailError) return error.reason === "password" ? "encrypted" : error.reason;
+  if (error instanceof ThumbnailError) {
+    return error.reason === "password" || error.reason === "certificate" ? "encrypted" : error.reason;
+  }
   return error instanceof RangeError ? "memory" : "unknown";
 }
