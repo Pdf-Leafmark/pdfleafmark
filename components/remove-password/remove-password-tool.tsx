@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent, useId, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { CircleCheck, LockKeyhole } from "lucide-react";
 import { DropZone } from "@/components/tool/drop-zone";
@@ -222,6 +222,12 @@ function PasswordForm({ password, wrong, onChange, onSubmit }: PasswordFormProps
   const inputId = useId();
   const errorId = useId();
   const helpId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // The progress bar replaced the form, so after a wrong password the focus has to be put back.
+  useEffect(() => {
+    if (wrong) inputRef.current?.focus();
+  }, [wrong]);
 
   function submit(event: FormEvent) {
     event.preventDefault(); // never a real form submission, which would put data in a request
@@ -238,6 +244,7 @@ function PasswordForm({ password, wrong, onChange, onSubmit }: PasswordFormProps
           <div className="relative flex-1">
             {/* No name attribute, so the password can never become part of a URL. */}
             <input
+              ref={inputRef}
               id={inputId}
               type={shown ? "text" : "password"}
               value={password}
@@ -246,8 +253,6 @@ function PasswordForm({ password, wrong, onChange, onSubmit }: PasswordFormProps
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false}
-              // The form appears once a locked file is open, and again after a wrong password. Typing is the next step both times.
-              autoFocus
               aria-invalid={wrong}
               aria-describedby={wrong ? `${errorId} ${helpId}` : helpId}
               // text-base keeps iOS Safari from zooming in on focus.

@@ -53,8 +53,9 @@ test.describe("remove password", () => {
     await expect(page.getByText("This PDF needs a password to open")).toBeVisible();
     await expect(removeButton(page)).toBeDisabled();
 
-    // Keyboard only, without clicking the box: type, Enter, and after the error type again without clicking.
-    await expect(passwordBox(page)).toBeFocused();
+    // Keyboard only: type, Enter, and after the error type again without clicking.
+    await expect(passwordBox(page)).not.toBeFocused();
+    await passwordBox(page).focus();
     await page.keyboard.type("wrong");
     await page.keyboard.press("Enter");
     await expect(page.getByText("That password didn't open the file.")).toBeVisible();
@@ -187,7 +188,7 @@ test.describe("protected files in the other tools", () => {
     const unlocker = await tab;
     // The file came along: nothing to choose again.
     await expect(unlocker.getByText("statement.pdf", { exact: true })).toBeVisible();
-    await expect(passwordBox(unlocker)).toBeFocused();
+    await expect(passwordBox(unlocker)).toBeVisible();
     await unlock(unlocker);
     const unlocked = asFile("statement-unlocked.pdf", await download(unlocker, "statement-unlocked.pdf"));
 
@@ -231,7 +232,7 @@ test.describe("protected files in the other tools", () => {
       const landed = Math.round((await still.locator("#how-to-heading").boundingBox())!.y);
       await plain.close();
 
-      await expect(passwordBox(unlocker)).toBeFocused();
+      await expect(passwordBox(unlocker)).toBeVisible();
       expect(await top()).toBe(landed);
       await passwordBox(unlocker).fill("wrong");
       await removeButton(unlocker).click();
@@ -286,7 +287,7 @@ test.describe("protected files in the other tools", () => {
     const unlocker = await tab;
     // The file came along: nothing to choose again.
     await expect(unlocker.getByText("statement.pdf", { exact: true })).toBeVisible();
-    await expect(passwordBox(unlocker)).toBeFocused();
+    await expect(passwordBox(unlocker)).toBeVisible();
     await unlock(unlocker);
     const unlocked = asFile("unlocked.pdf", await download(unlocker, "statement-unlocked.pdf"));
 
