@@ -15,6 +15,7 @@ export const TRACKED_TOOLS = [
   "split-pdf",
   "organize-pdf",
   "rotate-pdf",
+  "watermark-pdf",
   "extract-text",
   "remove-pdf-password",
 ] as const;
@@ -46,13 +47,18 @@ export const FAILURE_REASONS = [
 ] as const;
 export type FailureReason = (typeof FAILURE_REASONS)[number];
 
+/** What a watermark is made of. Never the text or the image itself. */
+export const MARK_KINDS = ["text", "image"] as const;
+export type MarkKind = (typeof MARK_KINDS)[number];
+
 /** The only keys an event's data may have. */
-export const EVENT_DATA_KEYS = ["tool", "files", "pages", "reason"] as const;
+export const EVENT_DATA_KEYS = ["tool", "files", "pages", "mark", "reason"] as const;
 
 export interface ToolEventData {
   tool: ToolSlug;
   files?: FileCountBucket;
   pages?: PageCountBucket;
+  mark?: MarkKind;
   reason?: FailureReason;
 }
 
@@ -86,8 +92,10 @@ export function failureReason(reason: string): FailureReason {
 export interface ToolEventCounts {
   /** Number of files: the input files for merge, the output files for split. Not sent by the tools that take one file. */
   files?: number;
-  /** Number of pages: in the result for merge and organize, in the source PDF for split, rotate and extract-text. Remove-password sends it only once the file is unlocked. */
+  /** Number of pages: in the result for merge and organize, in the source PDF for split, rotate, watermark and extract-text. Remove-password sends it only once the file is unlocked. */
   pages?: number;
+  /** Watermark only: whether it is text or an image. */
+  mark?: MarkKind;
   /** Failure code, for "failed" events. */
   reason?: string;
 }
@@ -97,6 +105,7 @@ export function toolEvent(tool: ToolSlug, action: ToolAction, counts: ToolEventC
   const data: ToolEventData = { tool };
   if (counts.files !== undefined) data.files = fileCountBucket(counts.files);
   if (counts.pages !== undefined) data.pages = pageCountBucket(counts.pages);
+  if (counts.mark !== undefined) data.mark = counts.mark;
   if (counts.reason !== undefined) data.reason = failureReason(counts.reason);
   return { name: `${tool}-${action}`, data };
 }

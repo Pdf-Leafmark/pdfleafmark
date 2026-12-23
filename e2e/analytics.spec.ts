@@ -189,6 +189,28 @@ test.describe("analytics", () => {
     ]);
   });
 
+  test("watermark reports the page bucket and text or image, never the watermark or its settings", async ({ page, baseURL }) => {
+    const guard = guardNetwork(page, new URL(baseURL!).origin);
+    const events = await recordAnalytics(page);
+
+    await page.goto("/watermark-pdf/");
+    await page.locator('input[type="file"]').setInputFiles(pdfFile("secret-report.pdf", 12));
+    await page.getByRole("textbox", { name: "Text" }).fill("secret-words");
+    await page.getByRole("combobox", { name: "Font" }).selectOption("Lora");
+    await page.getByRole("button", { name: "Save PDF" }).click();
+    const downloadPromise = page.waitForEvent("download");
+    await page.getByRole("link", { name: "Download secret-report-watermarked.pdf" }).click();
+    await downloadPromise;
+
+    const data = { tool: "watermark-pdf", pages: "11-50", mark: "text" };
+    expect(await events()).toEqual([
+      ["watermark-pdf-started", data],
+      ["watermark-pdf-completed", data],
+      ["watermark-pdf-downloaded", data],
+    ]);
+    expect(guard.leaks(["secret-report", "secret-words"])).toEqual([]);
+  });
+
   test("extract-text reports started, completed, copied and downloaded, never the text", async ({ page, baseURL }) => {
     const guard = guardNetwork(page, new URL(baseURL!).origin);
     const events = await recordAnalytics(page);

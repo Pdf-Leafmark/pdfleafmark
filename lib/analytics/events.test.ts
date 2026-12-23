@@ -4,6 +4,7 @@ import {
   EVENT_DATA_KEYS,
   FAILURE_REASONS,
   FILE_COUNT_BUCKETS,
+  MARK_KINDS,
   PAGE_COUNT_BUCKETS,
   TOOL_ACTIONS,
   TRACKED_TOOLS,
@@ -93,6 +94,13 @@ describe("toolEvent", () => {
     });
   });
 
+  it("builds watermark events with the page count and the kind of watermark only", () => {
+    expect(toolEvent("watermark-pdf", "completed", { pages: 60, mark: "image" })).toEqual({
+      name: "watermark-pdf-completed",
+      data: { tool: "watermark-pdf", pages: "51-200", mark: "image" },
+    });
+  });
+
   it("builds extract-text events, including copies and pages without text", () => {
     expect(toolEvent("extract-text", "copied", { pages: 14 })).toEqual({
       name: "extract-text-copied",
@@ -127,11 +135,12 @@ describe("toolEvent", () => {
       ...TRACKED_TOOLS,
       ...FILE_COUNT_BUCKETS,
       ...PAGE_COUNT_BUCKETS,
+      ...MARK_KINDS,
       ...FAILURE_REASONS,
     ]);
     for (const tool of TRACKED_TOOLS) {
       for (const action of TOOL_ACTIONS) {
-        const event = toolEvent(tool, action, { files: 7, pages: 300, reason: "invalid" });
+        const event = toolEvent(tool, action, { files: 7, pages: 300, mark: "text", reason: "invalid" });
         expect(event.name.length).toBeLessThanOrEqual(50);
         for (const [key, value] of Object.entries(event.data)) {
           expect(EVENT_DATA_KEYS).toContain(key);

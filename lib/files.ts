@@ -83,6 +83,22 @@ export const MAX_ROTATE_BYTES = 300 * 1024 * 1024;
  */
 export const MAX_REMOVE_PASSWORD_BYTES = 300 * 1024 * 1024;
 
+/** Largest file the watermark tool accepts. The worker holds the input, pdf-lib's object model and the output at once; same budget as rotate. */
+export const MAX_WATERMARK_BYTES = 300 * 1024 * 1024;
+
+/** Largest image file the watermark tool accepts. Far more than any logo needs. */
+export const MAX_WATERMARK_IMAGE_BYTES = 20 * 1024 * 1024;
+
+/** Why a file can't be used as a watermark image and what to do next, or null if it looks fine. */
+export function watermarkImageError(file: FileLike & { size: number }): string | null {
+  const looksRight = file.type ? ["image/png", "image/jpeg"].includes(file.type) : /\.(png|jpe?g)$/i.test(file.name);
+  if (!looksRight) return `${file.name} is not a PNG or JPG image. Choose a file that ends in .png or .jpg.`;
+  if (file.size > MAX_WATERMARK_IMAGE_BYTES) {
+    return `${file.name} is over ${formatFileSize(MAX_WATERMARK_IMAGE_BYTES)}. Choose a smaller image.`;
+  }
+  return null;
+}
+
 /** Largest file the extract tool accepts. pdf.js holds the whole input in memory; same budget as the other tools. */
 export const MAX_EXTRACT_BYTES = 300 * 1024 * 1024;
 
