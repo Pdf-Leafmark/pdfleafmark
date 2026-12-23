@@ -77,6 +77,12 @@ export const MAX_ORGANIZE_BYTES = 300 * 1024 * 1024;
 /** Largest file the rotate tool accepts. The worker holds the input, pdf-lib's object model and the output at once; same budget as organize. */
 export const MAX_ROTATE_BYTES = 300 * 1024 * 1024;
 
+/**
+ * Largest file the remove-password tool accepts. qpdf holds the input, its working copy and the
+ * output at once, about four times the file, inside WebAssembly's 2 GB limit.
+ */
+export const MAX_REMOVE_PASSWORD_BYTES = 300 * 1024 * 1024;
+
 /** Largest file the extract tool accepts. pdf.js holds the whole input in memory; same budget as the other tools. */
 export const MAX_EXTRACT_BYTES = 300 * 1024 * 1024;
 

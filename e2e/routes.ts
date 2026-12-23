@@ -7,5 +7,6 @@ export const ROUTES = [
   { path: "/split-pdf/", h1: "Split PDF files" },
   { path: "/organize-pdf/", h1: "Organize PDF pages" },
   { path: "/rotate-pdf/", h1: "Rotate PDF pages" },
+  { path: "/remove-pdf-password/", h1: "Remove a password from a PDF" },
   { path: "/extract-text/", h1: "Extract text from a PDF" },
 ] as const;

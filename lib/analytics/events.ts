@@ -10,7 +10,14 @@
  */
 
 /** Tools that report usage. Add a tool's slug here when its route goes live. */
-export const TRACKED_TOOLS = ["merge-pdf", "split-pdf", "organize-pdf", "rotate-pdf", "extract-text"] as const;
+export const TRACKED_TOOLS = [
+  "merge-pdf",
+  "split-pdf",
+  "organize-pdf",
+  "rotate-pdf",
+  "extract-text",
+  "remove-pdf-password",
+] as const;
 export type ToolSlug = (typeof TRACKED_TOOLS)[number];
 
 export const TOOL_ACTIONS = ["started", "completed", "failed", "cancelled", "copied", "downloaded"] as const;
@@ -33,6 +40,8 @@ export const FAILURE_REASONS = [
   "load",
   // The PDF was read, but the chosen pages hold no selectable text (usually scans).
   "no-text",
+  // The typed password did not open the PDF. Only that it happened, never the password.
+  "wrong-password",
   "unknown",
 ] as const;
 export type FailureReason = (typeof FAILURE_REASONS)[number];
@@ -75,9 +84,9 @@ export function failureReason(reason: string): FailureReason {
 }
 
 export interface ToolEventCounts {
-  /** Number of files: the input files for merge, the output files for split. Not sent by organize, rotate or extract-text (always one file). */
+  /** Number of files: the input files for merge, the output files for split. Not sent by the tools that take one file. */
   files?: number;
-  /** Number of pages: in the result for merge and organize, in the source PDF for split, rotate and extract-text. */
+  /** Number of pages: in the result for merge and organize, in the source PDF for split, rotate and extract-text. Remove-password sends it only once the file is unlocked. */
   pages?: number;
   /** Failure code, for "failed" events. */
   reason?: string;

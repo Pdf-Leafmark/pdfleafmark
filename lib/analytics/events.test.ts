@@ -105,6 +105,13 @@ describe("toolEvent", () => {
     });
   });
 
+  it("builds remove-pdf-password events, with a wrong password as a category only", () => {
+    expect(toolEvent("remove-pdf-password", "failed", { reason: "wrong-password" })).toEqual({
+      name: "remove-pdf-password-failed",
+      data: { tool: "remove-pdf-password", reason: "wrong-password" },
+    });
+  });
+
   it("includes only the counts it is given", () => {
     expect(toolEvent("merge-pdf", "started", { files: 2 }).data).toEqual({ tool: "merge-pdf", files: "2" });
     expect(toolEvent("merge-pdf", "cancelled").data).toEqual({ tool: "merge-pdf" });

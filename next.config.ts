@@ -26,6 +26,8 @@ const nextConfig: NextConfig = {
   // /merge-pdf/ -> merge-pdf/index.html, avoids 404s on static hosts.
   trailingSlash: true,
   turbopack: {
+    // See lib/browser/empty.ts.
+    resolveAlias: { fs: { browser: "./lib/browser/empty.ts" } },
     rules: {
       "*.css": {
         loaders: ["@tailwindcss/turbopack"],

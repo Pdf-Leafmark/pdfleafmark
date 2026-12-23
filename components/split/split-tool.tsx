@@ -4,7 +4,8 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { Download, FolderArchive } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropZone } from "@/components/tool/drop-zone";
-import { FileCard, openErrorMessage } from "@/components/tool/file-card";
+import { FileCard } from "@/components/tool/file-card";
+import { editProblem } from "@/components/tool/open-problem";
 import { ErrorMessage, ProgressPanel, ResultPanel } from "@/components/tool/status-panels";
 import { trackToolEvent } from "@/lib/analytics/track";
 import { formatFileSize } from "@/lib/format";
@@ -35,7 +36,7 @@ const PREVIEW_WIDTH = 220;
 function splitErrorMessage(error: SplitRunError): string {
   switch (error.reason) {
     case "encrypted":
-      return "This PDF is protected with a password or permissions, so it can't be split. Remove the protection in a PDF reader, then select the file again.";
+      return "This PDF is protected with a password or permissions, so it can't be split. Remove the protection with our Remove password tool, then select the new file.";
     case "invalid":
       return "This PDF can't be read. It may be damaged. Try another file.";
     case "memory":
@@ -79,6 +80,7 @@ export function SplitTool() {
   }, [results]);
 
   const pageCount = doc.status === "ready" ? doc.pageCount : 0;
+  const problem = editProblem(doc, file);
   const parsed = useMemo(
     () => (pageCount > 0 ? parsePageRanges(rangeText, pageCount) : null),
     [rangeText, pageCount],
@@ -271,10 +273,8 @@ export function SplitTool() {
             onChooseOther={startOver}
           />
 
-          {doc.status === "error" ? (
-            <ErrorMessage>
-              {openErrorMessage(doc.reason, "split")}
-            </ErrorMessage>
+          {problem ? (
+            <ErrorMessage>{problem}</ErrorMessage>
           ) : doc.status === "loading" ? (
             <p className="text-sm text-muted-foreground" role="status">
               Opening the PDF…
