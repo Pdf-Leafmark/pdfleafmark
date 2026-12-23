@@ -132,7 +132,7 @@ test.describe("extract text", () => {
 
   test("a PDF that forbids copying is refused", async ({ page }) => {
     await openDoc(page, textPdfFile("locked.pdf", [["Do not copy"]], { forbidCopy: true }));
-    await expect(page.getByText("This PDF's settings don't allow its text to be copied.")).toBeVisible();
+    await expect(page.getByText("This PDF has restrictions that stop it from being changed or copied.")).toBeVisible();
     await expect(page.getByText("1 page", { exact: false }).first()).toBeVisible();
     await expect(page.getByRole("button", { name: "Extract text" })).toHaveCount(0);
   });

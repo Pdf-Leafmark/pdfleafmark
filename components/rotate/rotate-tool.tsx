@@ -1,9 +1,10 @@
 "use client";
 
-import { useId, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { RotateCcwSquare, RotateCwSquare } from "lucide-react";
 import { DropZone } from "@/components/tool/drop-zone";
-import { FileCard, openErrorMessage } from "@/components/tool/file-card";
+import { FileCard } from "@/components/tool/file-card";
+import { editProblem } from "@/components/tool/open-problem";
 import { SavePanel, useSaveRun } from "@/components/tool/save-run";
 import { ErrorMessage } from "@/components/tool/status-panels";
 import { usePagePreviews } from "@/components/tool/use-page-previews";
@@ -49,7 +50,7 @@ export function RotateTool() {
   // The pages that were portrait or landscape when that was chosen. They stay chosen after a
   // turn changes their shape, so they can be turned again or turned back. Null while reading.
   const [shapePages, setShapePages] = useState<ReadonlySet<number> | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ReactNode>(null);
   const [announcement, setAnnouncement] = useState("");
   const save = useSaveRun({ tool: "rotate-pdf", toolName: "rotate", setError, announce: setAnnouncement });
   const { doc, pages, request, readSizes } = usePagePreviews(file, PREVIEW_WIDTH);
@@ -145,7 +146,8 @@ export function RotateTool() {
   }
 
   function editor() {
-    if (doc.status === "error") return <ErrorMessage>{openErrorMessage(doc.reason, "rotated")}</ErrorMessage>;
+    const problem = editProblem(doc, file);
+    if (problem) return <ErrorMessage>{problem}</ErrorMessage>;
     if (doc.status === "loading") {
       return (
         <p className="text-sm text-muted-foreground" role="status">

@@ -5,7 +5,7 @@ import type { ThumbnailFailure } from "@/lib/browser/pdf-thumbnail";
 
 export type ThumbnailState =
   | { status: "loading" }
-  | { status: "ready"; url: string; width: number; height: number; pageCount: number }
+  | { status: "ready"; url: string; width: number; height: number; pageCount: number; encrypted: boolean }
   | { status: "error"; reason: ThumbnailFailure };
 
 interface Item {

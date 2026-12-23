@@ -51,12 +51,12 @@ export default function PrivacyPage() {
             a rough number of files (1, 2, 3-5, 6-10 or 11+) and pages (1-10, 11-50, 51-200 or 201+)
           </li>
           <li>
-            if it failed, the kind of problem (for example &quot;password protected&quot;, &quot;out of
-            memory&quot; or &quot;no text found&quot;)
+            if it failed, the kind of problem (for example &quot;password protected&quot;, &quot;wrong
+            password&quot;, &quot;out of memory&quot; or &quot;no text found&quot;)
           </li>
         </ul>
         <p className="mt-3 text-muted-foreground">
-          Analytics never include file names, file sizes, page text, metadata or anything else from your
+          Analytics never include passwords, file names, file sizes, page text, metadata or anything else from your
           documents. Umami keeps this data for 6 months.
         </p>
 

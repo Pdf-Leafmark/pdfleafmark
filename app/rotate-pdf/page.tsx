@@ -42,7 +42,8 @@ const FAQS = [
   sizeLimitFaq(),
   {
     question: "Can I rotate password-protected PDFs?",
-    answer: "Not yet. Remove the password in a PDF reader first, then select the file here.",
+    answer:
+      "Yes, in two steps. Unlock the file with our Remove password tool, which also works on your device, then select the unlocked copy here.",
   },
 ] as const;
 

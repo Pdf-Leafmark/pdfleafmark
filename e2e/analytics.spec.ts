@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { pdfFile, stubClipboard, textPdfFile } from "./fixtures";
+import { protectPdf } from "../lib/pdf/test-fixtures";
+import { makePdf, pdfFile, stubClipboard, textPdfFile } from "./fixtures";
 import { ANALYTICS_ORIGIN, guardNetwork } from "./network-guard";
 import { ROUTES } from "./routes";
 
@@ -243,6 +244,37 @@ test.describe("analytics", () => {
       ["extract-text-started", { tool: "extract-text", pages: "1-10" }],
       ["extract-text-cancelled", { tool: "extract-text", pages: "1-10" }],
     ]);
+  });
+
+  test("remove-pdf-password reports a wrong password as a category, and pages only once unlocked", async ({
+    page,
+    baseURL,
+  }) => {
+    const guard = guardNetwork(page, new URL(baseURL!).origin);
+    const events = await recordAnalytics(page);
+    const buffer = Buffer.from(await protectPdf(makePdf("S", 12), { password: "tulip" }));
+
+    await page.goto("/remove-pdf-password/");
+    await page.locator('input[type="file"]').setInputFiles({ name: "secret-report.pdf", mimeType: "application/pdf", buffer });
+    const box = page.getByLabel("Password", { exact: true });
+    await box.fill("daisy");
+    await box.press("Enter");
+    await expect(page.getByText("That password didn't open the file.")).toBeVisible();
+    await box.fill("tulip");
+    await box.press("Enter");
+    const downloadPromise = page.waitForEvent("download");
+    await page.getByRole("link", { name: "Download secret-report-unlocked.pdf" }).click();
+    await downloadPromise;
+
+    const tool = "remove-pdf-password";
+    expect(await events()).toEqual([
+      [`${tool}-started`, { tool }],
+      [`${tool}-failed`, { tool, reason: "wrong-password" }],
+      [`${tool}-started`, { tool }],
+      [`${tool}-completed`, { tool, pages: "11-50" }],
+      [`${tool}-downloaded`, { tool, pages: "11-50" }],
+    ]);
+    expect(guard.leaks(["secret-report", "tulip", "daisy"])).toEqual([]);
   });
 
   test("merge reports a cancel", async ({ page }) => {

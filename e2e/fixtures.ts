@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Page } from "@playwright/test";
-import { PDFDocument, type PDFRawStream } from "pdf-lib";
+import { PDFDocument, decodePDFRawStream, type PDFRawStream } from "pdf-lib";
 
 /** Logs CSP violations as console errors, and collects console errors. */
 export async function watchConsole(page: Page) {
@@ -37,9 +37,9 @@ export async function stubClipboard(page: Page, { refuse = false } = {}) {
 export async function pageLabels(bytes: Uint8Array): Promise<string[]> {
   const doc = await PDFDocument.load(bytes);
   return doc.getPages().map((page) => {
-    // The fixtures' content streams are uncompressed, and merging or splitting copies them unchanged.
+    // Uncompressed in the fixtures, but qpdf compresses them when it removes a password.
     const stream = page.node.Contents() as PDFRawStream;
-    const text = Buffer.from(stream.getContents()).toString("latin1");
+    const text = Buffer.from(decodePDFRawStream(stream).decode()).toString("latin1");
     return /\((.*?)\) Tj/.exec(text)?.[1] ?? "?";
   });
 }
