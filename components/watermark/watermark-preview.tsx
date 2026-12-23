@@ -37,6 +37,7 @@ interface WatermarkPreviewProps {
 export function WatermarkPreview(props: WatermarkPreviewProps) {
   const { page, index, pageCount, onPage, marked, picture, placement, opacity, onMove } = props;
   const helpId = useId();
+  const moveButton = useRef<HTMLButtonElement>(null);
   const size = page?.status === "ready" ? page : null;
   const stamps = size && picture && marked ? placeStamps(size, picture.aspect, placement) : [];
   const movable = placement.position.kind !== "repeat" && stamps.length === 1;
@@ -55,10 +56,7 @@ export function WatermarkPreview(props: WatermarkPreviewProps) {
       <div
         role="group"
         aria-label="Watermark preview"
-        aria-describedby={helpId}
-        tabIndex={movable ? 0 : undefined}
-        onKeyDown={onKeyDown}
-        className="flex h-72 items-center justify-center rounded focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none md:h-150"
+        className="relative flex h-72 items-center justify-center md:h-150"
       >
         {page?.status === "ready" ? (
           <svg viewBox={`0 0 ${page.width} ${page.height}`} className="size-full" role="img" aria-label={`Page ${index + 1}`}>
@@ -72,6 +70,7 @@ export function WatermarkPreview(props: WatermarkPreviewProps) {
                 opacity={opacity}
                 page={page}
                 onMove={movable ? onMove : undefined}
+                onDrop={() => moveButton.current?.focus({ preventScroll: true })}
               />
             </svg>
           </svg>
@@ -82,6 +81,17 @@ export function WatermarkPreview(props: WatermarkPreviewProps) {
           </p>
         ) : (
           <div className="h-full w-1/2 animate-pulse rounded bg-muted-foreground/15" aria-hidden="true" />
+        )}
+        {/* The keyboard's way to move the watermark. It lets the pointer through to the page below. */}
+        {movable && (
+          <button
+            ref={moveButton}
+            type="button"
+            aria-label="Move watermark"
+            aria-describedby={helpId}
+            onKeyDown={onKeyDown}
+            className="pointer-events-none absolute inset-0 rounded focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+          />
         )}
       </div>
       <p id={helpId} className="sr-only">
@@ -117,9 +127,11 @@ interface StampsProps {
   page: { width: number; height: number };
   /** Missing when the watermark can't be moved. */
   onMove: ((x: number, y: number) => void) | undefined;
+  /** A drag ended, so the arrow keys can take over. */
+  onDrop: () => void;
 }
 
-function Stamps({ picture, stamps, angle, opacity, page, onMove }: StampsProps) {
+function Stamps({ picture, stamps, angle, opacity, page, onMove, onDrop }: StampsProps) {
   // Where the pointer went down, relative to the watermark's centre, in page units.
   const grip = useRef<{ dx: number; dy: number } | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -153,12 +165,17 @@ function Stamps({ picture, stamps, angle, opacity, page, onMove }: StampsProps) 
     setDragging(false);
   }
 
+  function onPointerUp() {
+    if (grip.current) onDrop();
+    stop();
+  }
+
   return (
     <g
       data-testid="watermark"
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
-      onPointerUp={stop}
+      onPointerUp={onPointerUp}
       onPointerCancel={stop}
       className={cn("select-none", onMove && "touch-none", onMove && (dragging ? "cursor-grabbing" : "cursor-grab"))}
     >

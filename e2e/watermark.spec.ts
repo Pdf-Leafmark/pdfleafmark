@@ -151,7 +151,8 @@ test.describe("watermark", () => {
     await expect(button(page, "Top left")).toHaveAttribute("aria-pressed", "false");
 
     const [x, y] = await centre(page);
-    await preview(page).focus();
+    // The drag left the focus here, so the arrow keys work right away.
+    await expect(button(page, "Move watermark")).toBeFocused();
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("Shift+ArrowDown");
     const moved = await centre(page);
@@ -164,6 +165,7 @@ test.describe("watermark", () => {
     await open(page, 1);
     await page.getByRole("checkbox", { name: "Repeat" }).check();
     await expect(button(page, "Centre")).toBeDisabled();
+    await expect(button(page, "Move watermark")).toHaveCount(0);
     await expect(marks(page).nth(8)).toBeAttached();
     const shown = await marks(page).count();
     expect(markCounts(await saveAndRead(page))).toEqual([shown]);
