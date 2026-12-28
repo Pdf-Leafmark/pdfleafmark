@@ -1,7 +1,7 @@
 /**
  * Renders small previews of PDF pages, in the browser only: the first page of a file
  * (`renderThumbnail`, used by merge) or any page of an opened file (`openPreview`, used by split).
- * `openPreview` can also read a page's text (used by extract-text).
+ * `openPreview` can also read a page's text (used by extract-text) and where it is (annotate).
  *
  * Import this module with `await import(...)` so pdf.js is loaded only when a file is
  * selected, never in the initial page bundle (AGENTS.md > Performance).
@@ -13,9 +13,10 @@
  * - The file never leaves the browser: pdf.js gets the bytes directly, and its only
  *   network requests are same-origin GETs for fonts and decoders in /vendor/.
  */
-import { GlobalWorkerOptions, PDFWorker, getDocument, version, type PDFDocumentProxy } from "pdfjs-dist";
+import { GlobalWorkerOptions, PDFWorker, Util, getDocument, version, type PDFDocumentProxy } from "pdfjs-dist";
 import { allowsCopy, pageText } from "@/lib/pdf/extract-text";
 import type { PageSize } from "@/lib/pdf/rotate-plan";
+import type { MeasuredRun } from "@/lib/pdf/text-markup";
 
 const ASSETS = `/vendor/pdfjs-${version}/`;
 GlobalWorkerOptions.workerSrc = `${ASSETS}pdf.worker.min.mjs`;
@@ -86,6 +87,8 @@ export interface PagePreview {
   url: string;
   width: number;
   height: number;
+  /** Pixels for each point of the page. */
+  scale: number;
 }
 
 /** An opened PDF whose pages can be rendered one by one. Call `destroy` when done with it. */
@@ -97,6 +100,8 @@ export interface PdfPreview {
   canCopy: boolean;
   /** Reads a page's text (0-based), "" when it has none. Rejects with a ThumbnailError. */
   readText: (index: number) => Promise<string>;
+  /** Finds a page's horizontal text (0-based). Rejects with a ThumbnailError. */
+  readRuns: (index: number) => Promise<MeasuredRun[]>;
   /** Every page's size as shown, in points; null for a page that cannot be read. Rejects with a ThumbnailError. */
   pageSizes: () => Promise<(PageSize | null)[]>;
   /** Renders a page (0-based) at `width` device pixels. Rejects with a ThumbnailError. */
@@ -122,6 +127,7 @@ export async function openPreview(file: Blob, { timeoutMs = 20_000 }: { timeoutM
     encrypted: permissions !== null,
     canCopy: allowsCopy(permissions),
     readText: (index) => withTimeout(readPageText(pdf, index), timeoutMs),
+    readRuns: (index) => withTimeout(readRuns(pdf, index), timeoutMs),
     pageSizes: () => withTimeout(readPageSizes(pdf), timeoutMs),
     renderPage: (index, width) => withTimeout(renderPage(pdf, index, width), timeoutMs),
     destroy: () => void task.destroy(),
@@ -180,6 +186,36 @@ async function readPageText(pdf: PDFDocumentProxy, index: number): Promise<strin
   return pageText(items.filter((item) => "str" in item));
 }
 
+/** Longer pieces of text are measured evenly, because each character costs a measurement. */
+const MAX_MEASURED = 500;
+
+/** Where a page's text is, as shown, in points. Text that is turned on the page is left out. */
+async function readRuns(pdf: PDFDocumentProxy, index: number): Promise<MeasuredRun[]> {
+  const page = await pdf.getPage(index + 1);
+  const viewport = page.getViewport({ scale: 1 });
+  const { items, styles } = await page.getTextContent();
+  page.cleanup();
+  const context = document.createElement("canvas").getContext("2d");
+  const unit = Math.hypot(viewport.transform[0], viewport.transform[1]);
+
+  return items.flatMap((item): MeasuredRun[] => {
+    if (!("str" in item) || item.str.trim() === "") return [];
+    const [a, b, c, d, x, baseline] = Util.transform(viewport.transform, item.transform) as number[];
+    const size = Math.hypot(c, d);
+    const upright = a > 0 && d < 0 && Math.abs(b) < 0.02 * a;
+    if (!upright) return [];
+    const { str: text } = item;
+    const width = item.width * unit;
+    // pdf.js gives the width of the whole piece. A similar font tells how it is divided.
+    if (context) context.font = `100px ${styles[item.fontName]?.fontFamily ?? "sans-serif"}`;
+    const total = context && text.length <= MAX_MEASURED ? context.measureText(text).width : 0;
+    const ends = Array.from({ length: text.length }, (_, i) =>
+      total > 0 ? (context!.measureText(text.slice(0, i + 1)).width / total) * width : ((i + 1) / text.length) * width,
+    );
+    return [{ text, x, baseline, size, width, rtl: item.dir === "rtl", ends }];
+  });
+}
+
 async function readPageSizes(pdf: PDFDocumentProxy): Promise<(PageSize | null)[]> {
   const sizes: (PageSize | null)[] = [];
   for (let n = 1; n <= pdf.numPages; n++) {
@@ -214,5 +250,5 @@ async function renderPage(pdf: PDFDocumentProxy, index: number, width: number): 
   // Frees the page's parsed resources; matters when a long document is previewed page by page.
   page.cleanup();
 
-  return { url: URL.createObjectURL(blob), width: viewport.width, height: viewport.height };
+  return { url: URL.createObjectURL(blob), width: viewport.width, height: viewport.height, scale: width / base.width };
 }

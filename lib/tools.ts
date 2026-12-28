@@ -79,9 +79,9 @@ export const TOOLS: readonly Tool[] = [
   {
     slug: "annotate-pdf",
     name: "Annotate PDF",
-    description: "Add text, highlights, shapes and images to any page.",
+    description: "Highlight, write, draw, sign and add notes or images.",
     group: "Edit",
-    available: false,
+    available: true,
   },
   {
     slug: "fill-pdf-form",
