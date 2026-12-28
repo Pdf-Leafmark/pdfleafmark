@@ -308,6 +308,28 @@ test.describe("annotate", () => {
     await expect(items(page, "rectangle").locator("path").last()).toHaveAttribute("stroke", "#dc2626");
   });
 
+  test("an opened text or note can be typed in right away", async ({ page }) => {
+    await open(page);
+    await tool(page, "Text").click();
+    await press(page, 60, 200);
+    const text = page.getByRole("textbox", { name: "Text", exact: true });
+    await expect(text).toBeFocused();
+    await page.keyboard.type("Hello");
+    await expect(text).toHaveValue("Hello");
+    await page.keyboard.press("Escape");
+    await expect(items(page, "text")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(text).toBeFocused();
+    await page.keyboard.press("Escape");
+
+    await tool(page, "Note").click();
+    await press(page, 100, 78);
+    const note = page.getByRole("textbox", { name: "Note text" });
+    await expect(note).toBeFocused();
+    await page.keyboard.type("Hi");
+    await expect(note).toHaveValue("Hi");
+  });
+
   test("works with the keyboard alone", async ({ page }) => {
     await open(page);
     const line = page.getByRole("button", { name: "Mark text line by line" });

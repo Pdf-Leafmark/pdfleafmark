@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type KeyboardEvent, type PointerEvent } from "react";
+import { useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent } from "react";
 import { GripHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LINE_HEIGHT, keepInside, type NoteItem, type TextItem } from "@/lib/annotate/items";
@@ -22,12 +22,24 @@ export const ARROWS: Partial<Record<string, readonly [number, number]>> = {
   ArrowDown: [0, 1],
 };
 
+/**
+ * Puts the cursor in a field when it opens. Only for fields that open because the visitor asked
+ * to write, so the focus never moves by itself.
+ */
+function useFocusOnOpen() {
+  const field = useRef<HTMLTextAreaElement>(null);
+  // Not useEffect: phones may only show their keyboard if the focus moves right away.
+  useLayoutEffect(() => field.current?.focus(), []);
+  return field;
+}
+
 export function TextEditor({ item, page, editor }: { item: TextItem; page: Size; editor: Editor }) {
+  const field = useFocusOnOpen();
   const { family, weight } = faceOf(item);
   return (
     <textarea
+      ref={field}
       aria-label="Text"
-      autoFocus
       value={item.text}
       maxLength={MAX_TEXT_LENGTH}
       wrap="off"
@@ -60,6 +72,7 @@ export const CARD_PX: Size = { width: 224, height: 176 };
 /** A note's text. The card has its own place on the page, apart from the icon. */
 export function NoteCard({ item, page, editor }: { item: NoteItem; page: Size; editor: Editor }) {
   const card = useRef<HTMLDivElement>(null);
+  const field = useFocusOnOpen();
   const grip = useRef<{ pointer: Point; from: Point; scale: number } | null>(null);
   const alpha = `${Math.round(item.opacity * 100)}%`;
 
@@ -138,8 +151,8 @@ export function NoteCard({ item, page, editor }: { item: NoteItem; page: Size; e
         Drag to move
       </button>
       <textarea
+        ref={field}
         aria-label="Note text"
-        autoFocus
         placeholder="Write a note"
         value={item.text}
         maxLength={MAX_TEXT_LENGTH}
