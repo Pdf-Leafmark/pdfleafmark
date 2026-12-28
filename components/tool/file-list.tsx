@@ -23,12 +23,14 @@ import { ArrowDown, ArrowUp, FileWarning, GripVertical, LockKeyhole, X } from "l
 import { Button } from "@/components/ui/button";
 import { formatFileSize } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { RemovePasswordLink } from "./open-problem";
 import type { ThumbnailState } from "./use-thumbnails";
 
 export interface ListedFile {
   id: string;
   name: string;
   size: number;
+  file: File;
 }
 
 interface FileListProps {
@@ -165,7 +167,7 @@ function SortableFileRow({
           <span className="sr-only">{index + 1}. </span>
           {file.name}
         </p>
-        <FileDetails size={file.size} thumbnail={thumbnail} />
+        <FileDetails file={file.file} thumbnail={thumbnail} />
       </div>
 
       {/* On phones the actions drop to their own row so the file name keeps its space. */}
@@ -203,6 +205,12 @@ function SortableFileRow({
   );
 }
 
+/** True for a file that must be unlocked before its pages can be used. */
+export function isProtected(thumbnail: ThumbnailState | undefined): boolean {
+  if (thumbnail?.status === "ready") return thumbnail.encrypted;
+  return thumbnail?.status === "error" && (thumbnail.reason === "password" || thumbnail.reason === "certificate");
+}
+
 /** Fixed-size slot, so rows do not jump when the preview arrives. */
 function ThumbnailSlot({ name, thumbnail }: { name: string; thumbnail: ThumbnailState }) {
   return (
@@ -220,7 +228,7 @@ function ThumbnailSlot({ name, thumbnail }: { name: string; thumbnail: Thumbnail
         />
       ) : thumbnail.status === "loading" ? (
         <div className="size-full animate-pulse bg-muted-foreground/15" aria-hidden="true" />
-      ) : thumbnail.reason === "password" ? (
+      ) : thumbnail.reason === "password" || thumbnail.reason === "certificate" ? (
         <LockKeyhole className="size-6 text-muted-foreground" aria-hidden="true" />
       ) : (
         <FileWarning className="size-6 text-destructive" aria-hidden="true" />
@@ -231,15 +239,30 @@ function ThumbnailSlot({ name, thumbnail }: { name: string; thumbnail: Thumbnail
 
 const FAILURE_TEXT = {
   password: "Password protected",
+  certificate: "Protected with a certificate, so it can't be merged",
   invalid: "This file can't be read. It may be damaged.",
   timeout: "Preview took too long",
 } as const;
 
-function FileDetails({ size, thumbnail }: { size: number; thumbnail: ThumbnailState }) {
+function FileDetails({ file, thumbnail }: { file: File; thumbnail: ThumbnailState }) {
+  const { size } = file;
   if (thumbnail.status === "error") {
     return (
       <p className={cn("text-xs", thumbnail.reason === "invalid" ? "text-destructive" : "text-muted-foreground")}>
         {formatFileSize(size)} · {FAILURE_TEXT[thumbnail.reason]}
+        {thumbnail.reason === "password" && (
+          <>
+            {" · "}
+            <RemovePasswordLink file={file}>Remove password</RemovePasswordLink>
+          </>
+        )}
+      </p>
+    );
+  }
+  if (thumbnail.status === "ready" && thumbnail.encrypted) {
+    return (
+      <p className="text-xs text-muted-foreground">
+        {formatFileSize(size)} · Has restrictions · <RemovePasswordLink file={file}>Remove restrictions</RemovePasswordLink>
       </p>
     );
   }

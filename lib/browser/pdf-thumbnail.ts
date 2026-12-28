@@ -32,7 +32,12 @@ function killWorker() {
   sharedWorker = null;
 }
 
-export type ThumbnailFailure = "password" | "invalid" | "timeout";
+export type ThumbnailFailure =
+  | "password"
+  /** Protected with a certificate or an unknown method, so no password can open it. */
+  | "certificate"
+  | "invalid"
+  | "timeout";
 
 export class ThumbnailError extends Error {
   constructor(readonly reason: ThumbnailFailure) {
@@ -47,6 +52,8 @@ export interface Thumbnail {
   width: number;
   height: number;
   pageCount: number;
+  /** True when the PDF opens without a password but is protected, usually with restrictions. */
+  encrypted: boolean;
 }
 
 interface Options {
@@ -62,7 +69,8 @@ export async function renderThumbnail(file: Blob, { width, timeoutMs = 20_000 }:
     return await withTimeout(
       (async () => {
         const pdf = await task.promise;
-        return { ...(await renderPage(pdf, 0, width)), pageCount: pdf.numPages };
+        const encrypted = (await pdf.getPermissions()) !== null;
+        return { ...(await renderPage(pdf, 0, width)), pageCount: pdf.numPages, encrypted };
       })(),
       timeoutMs,
     );
@@ -83,6 +91,8 @@ export interface PagePreview {
 /** An opened PDF whose pages can be rendered one by one. Call `destroy` when done with it. */
 export interface PdfPreview {
   pageCount: number;
+  /** True when the PDF opens without a password but is protected, usually with restrictions. */
+  encrypted: boolean;
   /** False when the PDF's own settings forbid copying its text. */
   canCopy: boolean;
   /** Reads a page's text (0-based), "" when it has none. Rejects with a ThumbnailError. */
@@ -94,21 +104,23 @@ export interface PdfPreview {
   destroy: () => void;
 }
 
-/** Opens a PDF for previewing many pages. Rejects with a ThumbnailError ("password", "invalid" or "timeout"). */
+/** Opens a PDF for previewing many pages. Rejects with a ThumbnailError. */
 export async function openPreview(file: Blob, { timeoutMs = 20_000 }: { timeoutMs?: number } = {}): Promise<PdfPreview> {
   const task = openTask(new Uint8Array(await file.arrayBuffer()));
   let pdf: PDFDocumentProxy;
-  let canCopy: boolean;
+  let permissions: Set<number> | null;
   try {
     pdf = await withTimeout(task.promise, timeoutMs);
-    canCopy = allowsCopy(await withTimeout(pdf.getPermissions(), timeoutMs));
+    // pdf.js returns null only for a PDF that is not encrypted.
+    permissions = await withTimeout(pdf.getPermissions(), timeoutMs);
   } catch (error) {
     void task.destroy();
     throw error;
   }
   return {
     pageCount: pdf.numPages,
-    canCopy,
+    encrypted: permissions !== null,
+    canCopy: allowsCopy(permissions),
     readText: (index) => withTimeout(readPageText(pdf, index), timeoutMs),
     pageSizes: () => withTimeout(readPageSizes(pdf), timeoutMs),
     renderPage: (index, width) => withTimeout(renderPage(pdf, index, width), timeoutMs),
@@ -147,11 +159,17 @@ async function withTimeout<T>(work: Promise<T>, timeoutMs: number): Promise<T> {
       if (error.reason === "timeout") killWorker();
       throw error;
     }
-    const name = error instanceof Error ? error.name : "";
-    throw new ThumbnailError(name === "PasswordException" ? "password" : "invalid");
+    throw new ThumbnailError(openFailure(error));
   } finally {
     clearTimeout(timer);
   }
+}
+
+function openFailure(error: unknown): ThumbnailFailure {
+  if (!(error instanceof Error)) return "invalid";
+  if (error.name === "PasswordException") return "password";
+  // pdf.js has no error type for this, only these messages.
+  return /^(unknown encryption method|unsupported encryption algorithm)/.test(error.message) ? "certificate" : "invalid";
 }
 
 async function readPageText(pdf: PDFDocumentProxy, index: number): Promise<string> {

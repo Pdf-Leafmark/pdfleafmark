@@ -72,10 +72,14 @@ export function PageGrid({ pageCount, pages, onVisible, selected, onToggle }: Pa
   );
 }
 
-/** Fixed-size slot, so tiles do not jump when the preview arrives. */
+/**
+ * Fixed-size slot, so tiles do not jump when the preview arrives.
+ * Presses go through it to the button around it: browsers drop a click when the pressed element
+ * is replaced before the release, which happens when the preview arrives at that moment.
+ */
 function PagePreview({ state, label }: { state: PageState | undefined; label: string }) {
   return (
-    <div className="flex aspect-[3/4] w-full items-center justify-center overflow-hidden rounded border bg-muted">
+    <div className="pointer-events-none flex aspect-[3/4] w-full items-center justify-center overflow-hidden rounded border bg-muted">
       {state?.status === "ready" ? (
         // A plain <img>: the source is a local blob: URL, which next/image cannot optimise anyway.
         // eslint-disable-next-line @next/next/no-img-element

@@ -5,7 +5,8 @@ import { Copy, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropZone } from "@/components/tool/drop-zone";
 import { PageGrid } from "@/components/tool/page-grid";
-import { FileCard, openErrorMessage } from "@/components/tool/file-card";
+import { FileCard } from "@/components/tool/file-card";
+import { ProtectedMessage, openErrorMessage } from "@/components/tool/open-problem";
 import { ErrorMessage, ProgressPanel } from "@/components/tool/status-panels";
 import { usePagePreviews } from "@/components/tool/use-page-previews";
 import { trackToolEvent } from "@/lib/analytics/track";
@@ -38,7 +39,7 @@ const NO_TEXT_MESSAGE =
 function extractErrorMessage(error: ExtractRunError): string {
   switch (error.reason) {
     case "encrypted":
-      return "This PDF is protected, so its text can't be read. Remove the protection in a PDF reader, then select the file again.";
+      return "This PDF is protected, so its text can't be read. Remove the protection with our Remove password tool, then select the new file.";
     case "invalid":
       return "This PDF can't be read. It may be damaged. Try another file.";
     case "memory":
@@ -317,17 +318,14 @@ export function ExtractTool() {
               />
             </div>
           ) : doc.status === "error" ? (
-            <ErrorMessage>
-              {openErrorMessage(doc.reason, "read")}
-            </ErrorMessage>
+            <ErrorMessage>{openErrorMessage(doc.reason, file)}</ErrorMessage>
           ) : doc.status === "loading" ? (
             <p className="text-sm text-muted-foreground" role="status">
               Opening the PDF…
             </p>
           ) : !doc.canCopy ? (
             <ErrorMessage>
-              This PDF&apos;s settings don&apos;t allow its text to be copied. Ask the person who made it for a version
-              that does, or choose a different file.
+              <ProtectedMessage protection="restrictions" file={file} />
             </ErrorMessage>
           ) : (
             <>

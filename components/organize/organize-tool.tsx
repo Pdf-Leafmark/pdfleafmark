@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Copy, Plus, RotateCwSquare, SquareCheckBig, Trash2, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropZone } from "@/components/tool/drop-zone";
-import { FileCard, openErrorMessage } from "@/components/tool/file-card";
+import { FileCard } from "@/components/tool/file-card";
+import { editProblem } from "@/components/tool/open-problem";
 import { SavePanel, useSaveRun } from "@/components/tool/save-run";
 import { ErrorMessage } from "@/components/tool/status-panels";
 import { usePagePreviews } from "@/components/tool/use-page-previews";
@@ -42,7 +43,7 @@ export function OrganizeTool() {
   const [edits, setEdits] = useState<Edits | null>(null);
   const [mode, setMode] = useState<EditMode>("single");
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ReactNode>(null);
   const [announcement, setAnnouncement] = useState("");
   const save = useSaveRun({ tool: "organize-pdf", toolName: "organize", setError, announce: setAnnouncement });
   const lastId = useRef(0);
@@ -50,6 +51,7 @@ export function OrganizeTool() {
   const { doc, pages, request } = usePagePreviews(file, PREVIEW_WIDTH);
 
   const pageCount = doc.status === "ready" ? doc.pageCount : 0;
+  const problem = editProblem(doc, file);
   const original = useMemo(() => initialItems(pageCount), [pageCount]);
   const items = edits?.items ?? original;
   const past = edits?.past ?? [];
@@ -216,10 +218,8 @@ export function OrganizeTool() {
             onChooseOther={startOver}
           />
 
-          {doc.status === "error" ? (
-            <ErrorMessage>
-              {openErrorMessage(doc.reason, "organized")}
-            </ErrorMessage>
+          {problem ? (
+            <ErrorMessage>{problem}</ErrorMessage>
           ) : doc.status === "loading" ? (
             <p className="text-sm text-muted-foreground" role="status">
               Opening the PDF…

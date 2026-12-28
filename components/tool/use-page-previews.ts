@@ -6,7 +6,7 @@ import type { PageSize } from "@/lib/pdf/rotate-plan";
 
 export type DocumentState =
   | { status: "loading" }
-  | { status: "ready"; pageCount: number; canCopy: boolean }
+  | { status: "ready"; pageCount: number; encrypted: boolean; canCopy: boolean }
   | { status: "error"; reason: ThumbnailFailure };
 
 export type PageState = { status: "ready"; url: string; width: number; height: number } | { status: "error" };
@@ -48,7 +48,8 @@ class PagePreviewQueue {
         return;
       }
       this.#preview = preview;
-      this.onDocument({ status: "ready", pageCount: preview.pageCount, canCopy: preview.canCopy });
+      const { pageCount, encrypted, canCopy } = preview;
+      this.onDocument({ status: "ready", pageCount, encrypted, canCopy });
       void this.#pump();
     } catch {
       // pdf.js failed to load (e.g. offline before it was cached).

@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { looksLikePdf, moveItem, partitionBySizeLimit, partitionPdfFiles, pickOnePdf } from "./files";
+import {
+  MAX_WATERMARK_IMAGE_BYTES,
+  looksLikePdf,
+  moveItem,
+  partitionBySizeLimit,
+  partitionPdfFiles,
+  pickOnePdf,
+  watermarkImageError,
+} from "./files";
 
 describe("looksLikePdf", () => {
   it("accepts the PDF MIME type or a .pdf extension", () => {
@@ -85,5 +93,21 @@ describe("partitionBySizeLimit", () => {
 
   it("handles an empty list", () => {
     expect(partitionBySizeLimit([], 0, 30)).toEqual({ fits: [], tooBig: [] });
+  });
+});
+
+describe("watermarkImageError", () => {
+  it.each([
+    ["logo.png", "image/png"],
+    ["photo.jpeg", "image/jpeg"],
+    ["PHOTO.JPG", ""],
+  ])("accepts %s", (name, type) => {
+    expect(watermarkImageError({ name, type, size: 10 })).toBeNull();
+  });
+
+  it("refuses other files and very large images", () => {
+    expect(watermarkImageError({ name: "a.svg", type: "image/svg+xml", size: 10 })).toContain("not a PNG or JPG");
+    expect(watermarkImageError({ name: "a.heic", type: "", size: 10 })).toContain("not a PNG or JPG");
+    expect(watermarkImageError({ name: "a.png", type: "image/png", size: MAX_WATERMARK_IMAGE_BYTES + 1 })).toContain("smaller image");
   });
 });

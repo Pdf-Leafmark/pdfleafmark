@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Download } from "lucide-react";
+import { ProtectedMessage } from "@/components/tool/open-problem";
 import { ProgressPanel, ResultPanel } from "@/components/tool/status-panels";
 import { Button } from "@/components/ui/button";
-import type { ToolSlug } from "@/lib/analytics/events";
+import type { MarkKind, ToolSlug } from "@/lib/analytics/events";
 import { trackToolEvent } from "@/lib/analytics/track";
 import { formatFileSize } from "@/lib/format";
 
@@ -24,8 +25,10 @@ interface PdfRun {
 interface SaveJob {
   /** Download name of the new PDF. */
   name: string;
-  /** Pages in the new PDF. */
-  pages: number;
+  /** Pages in the new PDF. Left out when they are only known afterwards. */
+  pages?: number;
+  /** Watermark only: whether it is text or an image, for analytics. */
+  mark?: MarkKind;
   /** Loads the tool's client on first use, which keeps it (and its worker) out of the initial page load. */
   load: () => Promise<(onProgress: (fraction: number) => void) => PdfRun>;
 }
@@ -34,9 +37,24 @@ interface SaveRunOptions {
   tool: ToolSlug;
   /** The tool's name inside a sentence, e.g. "organize". */
   toolName: string;
-  setError: (message: string | null) => void;
+  setError: (message: ReactNode) => void;
   /** Tells screen readers what happened. */
   announce: (message: string) => void;
+  /** Texts for a tool that does not edit pages. */
+  wording?: SaveWording;
+  /** Return true for a failure that the tool shows itself. It is still counted. */
+  onFailure?: (reason: string | undefined) => boolean;
+}
+
+interface SaveWording {
+  /** Announced when a run starts, fails or is cancelled. */
+  started: string;
+  failed: string;
+  cancelled: string;
+  /** Titles of the progress bar and the result. */
+  progress: string;
+  done: string;
+  error: (reason: string | undefined) => string;
 }
 
 const pagesText = (n: number) => `${n} ${n === 1 ? "page" : "pages"}`;
@@ -45,9 +63,11 @@ const pagesText = (n: number) => `${n} ${n === 1 ? "page" : "pages"}`;
 function saveErrorMessage(reason: string | undefined): string {
   switch (reason) {
     case "encrypted":
-      return "This PDF is protected with a password or permissions, so it can't be changed. Remove the protection in a PDF reader, then select the file again.";
+      return "This PDF has restrictions that stop it from being changed.";
     case "invalid":
       return "This PDF can't be read. It may be damaged. Try another file.";
+    case "image":
+      return "The watermark image can't be used. Choose another PNG or JPG file.";
     case "memory":
     case "worker":
       return "Your browser ran out of memory while saving. Try a smaller file, or use a computer instead of a phone.";
@@ -58,10 +78,11 @@ function saveErrorMessage(reason: string | undefined): string {
   }
 }
 
-export function useSaveRun({ tool, toolName, setError, announce }: SaveRunOptions) {
+export function useSaveRun({ tool, toolName, setError, announce, wording, onFailure }: SaveRunOptions) {
   const [phase, setPhase] = useState<SavePhase>({ kind: "editing" });
   const run = useRef<PdfRun | null>(null);
-  const jobPages = useRef(0);
+  // What analytics is told about the current job.
+  const jobCounts = useRef<Pick<SaveJob, "pages" | "mark">>({});
   // Bumped by every save, cancel and start over, so a stale save never updates the UI.
   const generation = useRef(0);
 
@@ -75,13 +96,13 @@ export function useSaveRun({ tool, toolName, setError, announce }: SaveRunOption
     return () => URL.revokeObjectURL(resultUrl);
   }, [resultUrl]);
 
-  async function start({ name, pages, load }: SaveJob) {
+  async function start({ name, pages, mark, load }: SaveJob) {
     const token = ++generation.current;
-    const counts = { pages };
-    jobPages.current = pages;
+    const counts = { pages, mark };
+    jobCounts.current = counts;
     setError(null);
     setPhase({ kind: "saving", percent: 0 });
-    announce(`Saving your ${pagesText(pages)} PDF.`);
+    announce(wording?.started ?? `Saving your ${pagesText(pages ?? 0)} PDF.`);
     trackToolEvent(tool, "started", counts);
 
     let begin: Awaited<ReturnType<SaveJob["load"]>>;
@@ -103,19 +124,21 @@ export function useSaveRun({ tool, toolName, setError, announce }: SaveRunOption
     try {
       const { blob, pageCount } = await current.result;
       if (generation.current !== token) return;
+      jobCounts.current = { pages: pages ?? pageCount, mark };
       setPhase({ kind: "done", name, url: URL.createObjectURL(blob), size: blob.size, pageCount });
       announce(`Done. Your ${pagesText(pageCount)} PDF is ready to download.`);
-      trackToolEvent(tool, "completed", counts);
+      trackToolEvent(tool, "completed", jobCounts.current);
     } catch (e) {
       if (generation.current !== token) return;
       const { reason } = e as { reason?: string };
       if (reason === "cancelled") return; // cancel already updated the UI
       // Only the failure category is sent, never the message.
       trackToolEvent(tool, "failed", { ...counts, reason: reason ?? "unknown" });
-      const message = saveErrorMessage(reason);
       setPhase({ kind: "editing" });
-      setError(message);
-      announce(`Saving failed. ${message}`);
+      if (onFailure?.(reason)) return;
+      const message = (wording?.error ?? saveErrorMessage)(reason);
+      setError(!wording && reason === "encrypted" ? <ProtectedMessage protection="restrictions" /> : message);
+      announce(`${wording?.failed ?? "Saving failed."} ${message}`);
     } finally {
       if (run.current === current) run.current = null;
     }
@@ -130,9 +153,9 @@ export function useSaveRun({ tool, toolName, setError, announce }: SaveRunOption
   }
 
   function cancel() {
-    trackToolEvent(tool, "cancelled", { pages: jobPages.current });
+    trackToolEvent(tool, "cancelled", jobCounts.current);
     reset();
-    announce("Saving cancelled. Your file and changes are still here.");
+    announce(wording?.cancelled ?? "Saving cancelled. Your file and changes are still here.");
   }
 
   function keepEditing() {
@@ -140,21 +163,21 @@ export function useSaveRun({ tool, toolName, setError, announce }: SaveRunOption
     announce("Back to editing. Your changes are still here.");
   }
 
-  const onDownload = () => trackToolEvent(tool, "downloaded", { pages: jobPages.current });
+  const onDownload = () => trackToolEvent(tool, "downloaded", jobCounts.current);
 
-  return { phase, start, reset, cancel, keepEditing, onDownload };
+  return { phase, start, reset, cancel, keepEditing, onDownload, wording };
 }
 
 /** Progress while saving, then the download. Shows nothing while editing. */
 export function SavePanel({ save, onStartOver }: { save: ReturnType<typeof useSaveRun>; onStartOver: () => void }) {
-  const { phase } = save;
+  const { phase, wording } = save;
   if (phase.kind === "editing") return null;
   if (phase.kind === "saving") {
-    return <ProgressPanel label="Saving your PDF" percent={phase.percent} onCancel={save.cancel} />;
+    return <ProgressPanel label={wording?.progress ?? "Saving your PDF"} percent={phase.percent} onCancel={save.cancel} />;
   }
   return (
     <ResultPanel
-      title="Your PDF is ready"
+      title={wording?.done ?? "Your PDF is ready"}
       detail={`${pagesText(phase.pageCount)}, ${formatFileSize(phase.size)}.`}
       action={
         <div className="flex flex-col items-center gap-2">
@@ -164,9 +187,11 @@ export function SavePanel({ save, onStartOver }: { save: ReturnType<typeof useSa
               Download {phase.name}
             </a>
           </Button>
-          <Button variant="outline" onClick={save.keepEditing}>
-            Keep editing
-          </Button>
+          {!wording && (
+            <Button variant="outline" onClick={save.keepEditing}>
+              Keep editing
+            </Button>
+          )}
         </div>
       }
       onStartOver={onStartOver}

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropZone } from "@/components/tool/drop-zone";
-import { FileList, type ListedFile } from "@/components/tool/file-list";
+import { FileList, isProtected, type ListedFile } from "@/components/tool/file-list";
 import { ErrorMessage, ProgressPanel, ResultPanel } from "@/components/tool/status-panels";
 import { useThumbnails } from "@/components/tool/use-thumbnails";
 import { trackToolEvent } from "@/lib/analytics/track";
@@ -12,9 +12,7 @@ import { formatFileSize } from "@/lib/format";
 import { MAX_MERGE_BYTES, moveItem, partitionBySizeLimit, partitionPdfFiles } from "@/lib/files";
 import type { MergeRun, MergeRunError } from "@/lib/browser/merge-client";
 
-interface SelectedFile extends ListedFile {
-  file: File;
-}
+type SelectedFile = ListedFile;
 
 type Phase =
   | { kind: "editing" }
@@ -33,7 +31,7 @@ function mergeErrorMessage(error: MergeRunError, files: readonly SelectedFile[])
   const name = error.fileIndex === undefined ? undefined : files[error.fileIndex]?.name;
   switch (error.reason) {
     case "encrypted":
-      return `${name ?? "One of the files"} is protected with a password or permissions, so it can't be merged. Remove it from the list, or remove the protection in a PDF reader and add it again.`;
+      return `${name ?? "One of the files"} is protected with a password or permissions, so it can't be merged. Remove its protection with our Remove password tool, then add the new file instead.`;
     case "invalid":
       return `${name ?? "One of the files"} can't be read. It may be damaged. Remove it from the list and try again.`;
     case "memory":
@@ -177,7 +175,7 @@ export function MergeTool() {
     (count, f) => {
       const t = thumbnails[f.id];
       if (t?.status === "error" && t.reason === "invalid") count.unreadable += 1;
-      if (t?.status === "error" && t.reason === "password") count.protected += 1;
+      if (isProtected(t)) count.protected += 1;
       return count;
     },
     { unreadable: 0, protected: 0 },
@@ -228,8 +226,10 @@ export function MergeTool() {
               )}
               {files.length >= 2 && blocked.unreadable === 0 && blocked.protected > 0 && (
                 <span className="text-destructive">
-                  . Password-protected PDFs can&apos;t be merged yet. Remove{" "}
-                  {blocked.protected === 1 ? "the protected file" : "the protected files"} to merge.
+                  .{" "}
+                  {blocked.protected === 1
+                    ? "One file is protected. Remove its protection, then add the unlocked copy instead."
+                    : `${blocked.protected} files are protected. Remove their protection, then add the unlocked copies instead.`}
                 </span>
               )}
             </p>

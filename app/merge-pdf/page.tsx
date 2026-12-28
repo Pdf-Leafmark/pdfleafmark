@@ -28,7 +28,7 @@ const FAQS = [
   {
     question: "Can I merge password-protected PDFs?",
     answer:
-      "Not yet. Protected files are marked in the list and need to be removed before merging. To include one, remove its password in a PDF reader first, then add it here.",
+      "Yes, in two steps. Protected files are marked in the list with a link to our Remove password tool, which also works on your device. Unlock the file there, then add the unlocked copy here.",
   },
   {
     question: "Will the merged PDF keep the original quality?",
