@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { TOOLS } from "@/lib/tools";
 import {
+  ANNOTATION_KINDS,
   EVENT_DATA_KEYS,
   FAILURE_REASONS,
   FILE_COUNT_BUCKETS,
@@ -101,6 +102,18 @@ describe("toolEvent", () => {
     });
   });
 
+  it("builds annotate events with each type of annotation once, in a fixed order", () => {
+    expect(toolEvent("annotate-pdf", "completed", { pages: 3, kinds: ["pen", "highlight", "pen"] })).toEqual({
+      name: "annotate-pdf-completed",
+      data: { tool: "annotate-pdf", pages: "1-10", kinds: "highlight,pen" },
+    });
+  });
+
+  it("drops annotation types that are not on the list", () => {
+    const kinds = ["secret words", "note"] as unknown as ["note"];
+    expect(toolEvent("annotate-pdf", "started", { kinds }).data.kinds).toBe("note");
+  });
+
   it("builds extract-text events, including copies and pages without text", () => {
     expect(toolEvent("extract-text", "copied", { pages: 14 })).toEqual({
       name: "extract-text-copied",
@@ -136,15 +149,16 @@ describe("toolEvent", () => {
       ...FILE_COUNT_BUCKETS,
       ...PAGE_COUNT_BUCKETS,
       ...MARK_KINDS,
+      ...ANNOTATION_KINDS,
       ...FAILURE_REASONS,
     ]);
     for (const tool of TRACKED_TOOLS) {
       for (const action of TOOL_ACTIONS) {
-        const event = toolEvent(tool, action, { files: 7, pages: 300, mark: "text", reason: "invalid" });
+        const event = toolEvent(tool, action, { files: 7, pages: 300, mark: "text", kinds: ANNOTATION_KINDS, reason: "invalid" });
         expect(event.name.length).toBeLessThanOrEqual(50);
         for (const [key, value] of Object.entries(event.data)) {
           expect(EVENT_DATA_KEYS).toContain(key);
-          expect(allowed.has(value)).toBe(true);
+          for (const part of value.split(",")) expect(allowed.has(part)).toBe(true);
         }
       }
     }

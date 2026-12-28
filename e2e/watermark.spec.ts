@@ -116,12 +116,12 @@ test.describe("watermark", () => {
   test("any colour, from the picker or as a code", async ({ page }) => {
     await open(page, 1);
     const code = page.getByRole("textbox", { name: "Colour code" });
-    await page.getByLabel("Pick any colour").fill("#c026d3");
+    await page.getByLabel("Custom colour").fill("#c026d3");
     await expect(code).toHaveValue("#c026d3");
     await code.fill("1D4ED8");
     await code.blur();
     await expect(code).toHaveValue("#1d4ed8");
-    await expect(page.getByLabel("Pick any colour")).toHaveValue("#1d4ed8");
+    await expect(page.getByLabel("Custom colour")).toHaveValue("#1d4ed8");
     await code.fill("blue");
     await expect(page.getByText("Use 6 numbers or letters from a to f")).toBeVisible();
     await code.blur();

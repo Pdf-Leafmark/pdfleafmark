@@ -5,7 +5,7 @@ import { Download } from "lucide-react";
 import { ProtectedMessage } from "@/components/tool/open-problem";
 import { ProgressPanel, ResultPanel } from "@/components/tool/status-panels";
 import { Button } from "@/components/ui/button";
-import type { MarkKind, ToolSlug } from "@/lib/analytics/events";
+import type { AnnotationKind, MarkKind, ToolSlug } from "@/lib/analytics/events";
 import { trackToolEvent } from "@/lib/analytics/track";
 import { formatFileSize } from "@/lib/format";
 
@@ -29,6 +29,8 @@ interface SaveJob {
   pages?: number;
   /** Watermark only: whether it is text or an image, for analytics. */
   mark?: MarkKind;
+  /** Annotate only: the types of annotation in the PDF, for analytics. */
+  kinds?: readonly AnnotationKind[];
   /** Loads the tool's client on first use, which keeps it (and its worker) out of the initial page load. */
   load: () => Promise<(onProgress: (fraction: number) => void) => PdfRun>;
 }
@@ -67,7 +69,7 @@ function saveErrorMessage(reason: string | undefined): string {
     case "invalid":
       return "This PDF can't be read. It may be damaged. Try another file.";
     case "image":
-      return "The watermark image can't be used. Choose another PNG or JPG file.";
+      return "An image can't be used. Remove it or choose another PNG or JPG file.";
     case "memory":
     case "worker":
       return "Your browser ran out of memory while saving. Try a smaller file, or use a computer instead of a phone.";
@@ -82,7 +84,7 @@ export function useSaveRun({ tool, toolName, setError, announce, wording, onFail
   const [phase, setPhase] = useState<SavePhase>({ kind: "editing" });
   const run = useRef<PdfRun | null>(null);
   // What analytics is told about the current job.
-  const jobCounts = useRef<Pick<SaveJob, "pages" | "mark">>({});
+  const jobCounts = useRef<Pick<SaveJob, "pages" | "mark" | "kinds">>({});
   // Bumped by every save, cancel and start over, so a stale save never updates the UI.
   const generation = useRef(0);
 
@@ -96,9 +98,9 @@ export function useSaveRun({ tool, toolName, setError, announce, wording, onFail
     return () => URL.revokeObjectURL(resultUrl);
   }, [resultUrl]);
 
-  async function start({ name, pages, mark, load }: SaveJob) {
+  async function start({ name, pages, mark, kinds, load }: SaveJob) {
     const token = ++generation.current;
-    const counts = { pages, mark };
+    const counts = { pages, mark, kinds };
     jobCounts.current = counts;
     setError(null);
     setPhase({ kind: "saving", percent: 0 });
@@ -124,7 +126,7 @@ export function useSaveRun({ tool, toolName, setError, announce, wording, onFail
     try {
       const { blob, pageCount } = await current.result;
       if (generation.current !== token) return;
-      jobCounts.current = { pages: pages ?? pageCount, mark };
+      jobCounts.current = { ...counts, pages: pages ?? pageCount };
       setPhase({ kind: "done", name, url: URL.createObjectURL(blob), size: blob.size, pageCount });
       announce(`Done. Your ${pagesText(pageCount)} PDF is ready to download.`);
       trackToolEvent(tool, "completed", jobCounts.current);

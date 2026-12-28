@@ -11,7 +11,7 @@ import { ErrorMessage } from "@/components/tool/status-panels";
 import { usePagePreviews } from "@/components/tool/use-page-previews";
 import { Button } from "@/components/ui/button";
 import { FULL_SIDE, drawTextMark, loadMarkFont } from "@/lib/browser/watermark-image";
-import { MAX_WATERMARK_BYTES, pickOnePdf, watermarkImageError } from "@/lib/files";
+import { MAX_WATERMARK_BYTES, pickOnePdf, imageFileError } from "@/lib/files";
 import { pageRangeErrorMessage, parsePageRanges, selectedPages } from "@/lib/pdf/page-ranges";
 import { pagesByNumber } from "@/lib/pdf/rotate-plan";
 import { safeBaseName } from "@/lib/pdf/split-plan";
@@ -98,7 +98,7 @@ export function WatermarkTool() {
   }
 
   async function selectImage(next: File) {
-    const problem = watermarkImageError(next);
+    const problem = imageFileError(next);
     if (problem) {
       setError(problem);
       return;

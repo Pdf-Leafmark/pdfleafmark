@@ -1,5 +1,6 @@
 import type { Page, Request } from "@playwright/test";
 import {
+  ANNOTATION_KINDS,
   EVENT_DATA_KEYS,
   FAILURE_REASONS,
   FILE_COUNT_BUCKETS,
@@ -24,7 +25,7 @@ const ANALYTICS_PAYLOAD_KEYS = new Set([
   "website", "screen", "language", "title", "hostname", "url", "referrer", "tag", "id", "salt", "name", "data",
 ]);
 const ANALYTICS_DATA_VALUES = new Set<string>([
-  ...TRACKED_TOOLS, ...FILE_COUNT_BUCKETS, ...PAGE_COUNT_BUCKETS, ...MARK_KINDS, ...FAILURE_REASONS,
+  ...TRACKED_TOOLS, ...FILE_COUNT_BUCKETS, ...PAGE_COUNT_BUCKETS, ...MARK_KINDS, ...ANNOTATION_KINDS, ...FAILURE_REASONS,
 ]);
 
 /** Returns why an analytics request body is not allowed, or null if it only has harmless values. */
@@ -51,7 +52,9 @@ export function analyticsBodyProblem(body: Buffer | null): string | null {
     if (typeof payload.data !== "object" || payload.data === null) return "event data is not an object";
     for (const [key, value] of Object.entries(payload.data)) {
       if (!(EVENT_DATA_KEYS as readonly string[]).includes(key)) return `unexpected event data field "${key}"`;
-      if (typeof value !== "string" || !ANALYTICS_DATA_VALUES.has(value)) {
+      // Only "kinds" can hold several values.
+      const parts = typeof value === "string" ? (key === "kinds" ? value.split(",") : [value]) : [];
+      if (parts.length === 0 || !parts.every((part) => ANALYTICS_DATA_VALUES.has(part))) {
         return `event data "${key}" has a value outside the allowed list`;
       }
     }

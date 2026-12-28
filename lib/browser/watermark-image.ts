@@ -81,20 +81,20 @@ export async function readImageMark(file: Blob): Promise<MarkPicture> {
   }
 }
 
-function makeCanvas(width: number, height: number): HTMLCanvasElement {
+export function makeCanvas(width: number, height: number): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(width));
   canvas.height = Math.max(1, Math.round(height));
   return canvas;
 }
 
-function context2d(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
+export function context2d(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
   const context = canvas.getContext("2d");
   if (!context) throw new Error("No canvas available");
   return context;
 }
 
-async function toPicture(canvas: HTMLCanvasElement): Promise<MarkPicture> {
+export async function toPicture(canvas: HTMLCanvasElement): Promise<MarkPicture> {
   const aspect = canvas.width / canvas.height;
   const blob = await new Promise<Blob>((resolve, reject) =>
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("toBlob failed"))), "image/png"),

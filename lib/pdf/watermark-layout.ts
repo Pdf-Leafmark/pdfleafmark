@@ -6,18 +6,8 @@
  * Sizes and positions are relative to the page, so one setting suits pages of different sizes.
  * "As shown" means after the page's own rotation, measured from the top-left corner with y down.
  */
+import { toPdfPoint, type Box, type Size } from "./page-geometry";
 import type { Rotation } from "./rotation";
-
-export interface Size {
-  width: number;
-  height: number;
-}
-
-/** A rectangle in PDF coordinates: x and y are the bottom-left corner, y goes up. */
-export interface Box extends Size {
-  x: number;
-  y: number;
-}
 
 export type WatermarkPosition =
   /** 0 to 8: a 3x3 grid, left to right, then top to bottom. */
@@ -129,10 +119,6 @@ function patternCentres(area: Size, step: Size, angle: number): { x: number; y: 
   return centres;
 }
 
-/** The size of a page as shown, after its own rotation. */
-export const shownSize = ({ width, height }: Size, rotation: Rotation): Size =>
-  rotation % 180 === 0 ? { width, height } : { width: height, height: width };
-
 /** A PDF transformation matrix: [a b c d e f]. */
 export type Matrix = [number, number, number, number, number, number];
 
@@ -156,19 +142,6 @@ export function stampMatrix(stamp: Stamp, angle: number, box: Box, rotation: Rot
     x - (width * cos - height * sin) / 2,
     y - (width * sin + height * cos) / 2,
   ];
-}
-
-function toPdfPoint({ x, y }: { x: number; y: number }, box: Box, rotation: Rotation): [number, number] {
-  switch (rotation) {
-    case 0:
-      return [box.x + x, box.y + box.height - y];
-    case 90:
-      return [box.x + y, box.y + x];
-    case 180:
-      return [box.x + box.width - x, box.y + y];
-    case 270:
-      return [box.x + box.width - y, box.y + box.height - x];
-  }
 }
 
 const isFiniteIn = (value: unknown, min: number, max: number): value is number =>

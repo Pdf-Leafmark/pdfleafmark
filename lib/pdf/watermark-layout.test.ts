@@ -6,11 +6,10 @@ import {
   isOpacity,
   isPlacement,
   placeStamps,
-  shownSize,
   stampMatrix,
-  type Box,
   type WatermarkPosition,
 } from "./watermark-layout";
+import type { Box } from "./page-geometry";
 
 const PAGE = { width: 600, height: 800 };
 const place = (position: WatermarkPosition, { page = PAGE, aspect = 4, scale = 0.5, angle = 0 } = {}) =>
@@ -93,13 +92,6 @@ describe("stampMatrix", () => {
     const m = stampMatrix({ x: 200, y: 100, width: 80, height: 40 }, 90, box, 0);
     expect(shown(corner(m, 0, 0), 0)).toEqual([220, 140]);
     expect(shown(corner(m, 1, 0), 0)).toEqual([220, 60]);
-  });
-});
-
-describe("shownSize", () => {
-  it("swaps the sides of a page on its side", () => {
-    expect(shownSize(PAGE, 180)).toEqual(PAGE);
-    expect(shownSize(PAGE, 90)).toEqual({ width: 800, height: 600 });
   });
 });
 

@@ -14,17 +14,15 @@ import {
   pushGraphicsState,
   setGraphicsState,
   type PDFImage,
-  type PDFPage,
 } from "pdf-lib";
 import { loadSourcePdf, type LoadFailure } from "./load";
+import { shownSize, visibleBox } from "./page-geometry";
 import { normaliseRotation } from "./rotation";
 import {
   isOpacity,
   isPlacement,
   placeStamps,
-  shownSize,
   stampMatrix,
-  type Box,
   type WatermarkPlacement,
 } from "./watermark-layout";
 
@@ -108,35 +106,5 @@ export async function watermarkPdf(
     if (error instanceof RangeError) throw error;
     // Broken page tree that only fails once it is followed.
     throw new WatermarkError("invalid");
-  }
-}
-
-/** US Letter: what pdf.js shows for a page without a usable size. */
-const DEFAULT_BOX: Box = { x: 0, y: 0, width: 612, height: 792 };
-
-/** The part of a page that viewers show: its crop box, cut to its media box. */
-function visibleBox(page: PDFPage): Box {
-  const media = readBox(() => page.getMediaBox()) ?? DEFAULT_BOX;
-  const crop = readBox(() => page.getCropBox()) ?? media;
-  const x = Math.max(media.x, crop.x);
-  const y = Math.max(media.y, crop.y);
-  const width = Math.min(media.x + media.width, crop.x + crop.width) - x;
-  const height = Math.min(media.y + media.height, crop.y + crop.height) - y;
-  return width > 0 && height > 0 ? { x, y, width, height } : media;
-}
-
-/** A box with its corners in the usual order, or null if it is missing, malformed or empty. */
-function readBox(read: () => Box): Box | null {
-  try {
-    const { x, y, width, height } = read();
-    if (width === 0 || height === 0) return null;
-    return {
-      x: Math.min(x, x + width),
-      y: Math.min(y, y + height),
-      width: Math.abs(width),
-      height: Math.abs(height),
-    };
-  } catch {
-    return null;
   }
 }
