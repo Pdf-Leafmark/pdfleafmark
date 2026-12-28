@@ -1,17 +1,15 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useId, useRef } from "react";
 import { ImagePlus } from "lucide-react";
+import { ColorField, FIELD } from "@/components/tool/color-field";
 import { RadioPills } from "@/components/tool/radio-pills";
+import { Slider } from "@/components/tool/slider";
 import { Button } from "@/components/ui/button";
 import type { MarkKind } from "@/lib/analytics/events";
-import { parseHexColor } from "@/lib/hex-color";
 import type { WatermarkPosition } from "@/lib/pdf/watermark-layout";
 import { cn } from "@/lib/utils";
 import { FONT_GROUPS } from "./fonts";
-
-const FIELD =
-  "h-11 w-full rounded-md border bg-background px-3 text-base focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none";
 
 const KINDS: readonly { value: MarkKind; label: string }[] = [
   { value: "text", label: "Text" },
@@ -99,7 +97,7 @@ export function WatermarkSettings({ settings, onChange, imageName, onImage, font
       {kind === "text" ? (
         <>
           <TextFields settings={settings} onChange={onChange} fontFailed={fontFailed} />
-          <ColorField color={settings.color} onChange={(color) => onChange({ color })} />
+          <ColorField name="watermark-color" colors={COLORS} color={settings.color} onChange={(color) => onChange({ color })} />
         </>
       ) : (
         <ImageField name={imageName} onImage={onImage} />
@@ -214,89 +212,6 @@ function TextFields({
   );
 }
 
-const SWATCH =
-  "relative flex size-11 cursor-pointer items-center justify-center rounded-md border has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50";
-
-function ColorField({ color, onChange }: { color: string; onChange: (color: string) => void }) {
-  const codeId = useId();
-  const errorId = useId();
-  // What is being typed, until the field loses focus.
-  const [draft, setDraft] = useState<string | null>(null);
-  const invalid = draft !== null && parseHexColor(draft) === null;
-  const isCustom = !COLORS.some(({ value }) => value === color);
-
-  function pick(next: string) {
-    setDraft(null);
-    onChange(next);
-  }
-
-  function type(text: string) {
-    setDraft(text);
-    const parsed = parseHexColor(text);
-    if (parsed) onChange(parsed);
-  }
-
-  return (
-    <fieldset>
-      <legend className="mb-2 font-medium">Colour</legend>
-      <div className="flex flex-wrap gap-2">
-        {COLORS.map(({ name, value }) => (
-          <label key={value} title={name} className={cn(SWATCH, color === value && "border-primary bg-primary/5 ring-1 ring-primary")}>
-            <input
-              type="radio"
-              name="watermark-color"
-              aria-label={name}
-              checked={color === value}
-              onChange={() => pick(value)}
-              className="absolute inset-0 size-full cursor-pointer opacity-0"
-            />
-            <Dot color={value} />
-          </label>
-        ))}
-        <label title="Pick any colour" className={cn(SWATCH, isCustom && "border-primary bg-primary/5 ring-1 ring-primary")}>
-          <input
-            type="color"
-            aria-label="Pick any colour"
-            value={color}
-            onChange={(e) => pick(e.target.value)}
-            className="absolute inset-0 size-full cursor-pointer opacity-0"
-          />
-          {isCustom ? (
-            <Dot color={color} />
-          ) : (
-            <span aria-hidden="true" className="size-6 rounded-full bg-[conic-gradient(red,yellow,lime,cyan,blue,magenta,red)]" />
-          )}
-        </label>
-      </div>
-      <div className="mt-3 flex items-center gap-3">
-        <label htmlFor={codeId} className="text-sm">
-          Colour code
-        </label>
-        <input
-          id={codeId}
-          value={draft ?? color}
-          onChange={(e) => type(e.target.value)}
-          onBlur={() => setDraft(null)}
-          maxLength={7}
-          autoComplete="off"
-          spellCheck={false}
-          aria-invalid={invalid}
-          aria-describedby={errorId}
-          className={cn(FIELD, "w-28 aria-invalid:border-destructive")}
-        />
-      </div>
-      <p id={errorId} role="status" className="mt-1.5 text-sm text-destructive empty:hidden">
-        {invalid ? "Use 6 numbers or letters from a to f, like #1d4ed8." : ""}
-      </p>
-    </fieldset>
-  );
-}
-
-/** Only rendered after a file is opened, so this inline style never reaches the prerendered HTML (CSP style-src 'self'). */
-const Dot = ({ color }: { color: string }) => (
-  <span aria-hidden="true" className="size-6 rounded-full ring-1 ring-foreground/20" style={{ backgroundColor: color }} />
-);
-
 function ImageField({ name, onImage }: { name: string; onImage: (file: File) => void }) {
   const inputRef = useRef<HTMLInputElement>(null);
   return (
@@ -322,43 +237,6 @@ function ImageField({ name, onImage }: { name: string; onImage: (file: File) => 
           e.target.value = "";
           if (file) onImage(file);
         }}
-      />
-    </div>
-  );
-}
-
-interface SliderProps {
-  label: string;
-  unit: string;
-  min: number;
-  max: number;
-  value: number;
-  onChange: (value: number) => void;
-}
-
-function Slider({ label, unit, min, max, value, onChange }: SliderProps) {
-  const id = useId();
-  return (
-    <div>
-      <div className="flex justify-between">
-        <label htmlFor={id} className="font-medium">
-          {label}
-        </label>
-        <output htmlFor={id} className="text-sm text-muted-foreground tabular-nums">
-          {value}
-          {unit}
-        </output>
-      </div>
-      <input
-        id={id}
-        type="range"
-        min={min}
-        max={max}
-        step={5}
-        value={value}
-        aria-valuetext={`${value}${unit}`}
-        onChange={(e) => onChange(Number(e.target.value))}
-        className="block h-11 w-full cursor-pointer accent-primary"
       />
     </div>
   );

@@ -211,6 +211,31 @@ test.describe("analytics", () => {
     expect(guard.leaks(["secret-report", "secret-words"])).toEqual([]);
   });
 
+  test("annotate reports the page bucket and the types used, never what was added", async ({ page, baseURL }) => {
+    const guard = guardNetwork(page, new URL(baseURL!).origin);
+    const events = await recordAnalytics(page);
+
+    await page.goto("/annotate-pdf/");
+    await page.locator('input[type="file"]').setInputFiles(pdfFile("secret-report.pdf", 12));
+    for (const name of ["Note", "Rectangle", "Arrow"]) {
+      await page.getByRole("button", { name, exact: true }).click();
+      await page.getByRole("button", { name: "Add to page" }).click();
+      if (name === "Note") await page.getByRole("textbox", { name: "Note text" }).fill("secret-words");
+    }
+    await page.getByRole("button", { name: "Save PDF" }).click();
+    const downloadPromise = page.waitForEvent("download");
+    await page.getByRole("link", { name: "Download secret-report-annotated.pdf" }).click();
+    await downloadPromise;
+
+    const data = { tool: "annotate-pdf", pages: "11-50", kinds: "shape,note" };
+    expect(await events()).toEqual([
+      ["annotate-pdf-started", data],
+      ["annotate-pdf-completed", data],
+      ["annotate-pdf-downloaded", data],
+    ]);
+    expect(guard.leaks(["secret-report", "secret-words"])).toEqual([]);
+  });
+
   test("extract-text reports started, completed, copied and downloaded, never the text", async ({ page, baseURL }) => {
     const guard = guardNetwork(page, new URL(baseURL!).origin);
     const events = await recordAnalytics(page);

@@ -16,6 +16,7 @@ export const TRACKED_TOOLS = [
   "organize-pdf",
   "rotate-pdf",
   "watermark-pdf",
+  "annotate-pdf",
   "extract-text",
   "remove-pdf-password",
 ] as const;
@@ -51,14 +52,30 @@ export type FailureReason = (typeof FAILURE_REASONS)[number];
 export const MARK_KINDS = ["text", "image"] as const;
 export type MarkKind = (typeof MARK_KINDS)[number];
 
+/** Which types of annotation were added. Never what they say, how they look, where they are or how many. */
+export const ANNOTATION_KINDS = [
+  "highlight",
+  "underline",
+  "strikethrough",
+  "text",
+  "pen",
+  "shape",
+  "image",
+  "note",
+  "signature",
+] as const;
+export type AnnotationKind = (typeof ANNOTATION_KINDS)[number];
+
 /** The only keys an event's data may have. */
-export const EVENT_DATA_KEYS = ["tool", "files", "pages", "mark", "reason"] as const;
+export const EVENT_DATA_KEYS = ["tool", "files", "pages", "mark", "kinds", "reason"] as const;
 
 export interface ToolEventData {
   tool: ToolSlug;
   files?: FileCountBucket;
   pages?: PageCountBucket;
   mark?: MarkKind;
+  /** Values from ANNOTATION_KINDS, in that order, joined with commas. */
+  kinds?: string;
   reason?: FailureReason;
 }
 
@@ -92,10 +109,12 @@ export function failureReason(reason: string): FailureReason {
 export interface ToolEventCounts {
   /** Number of files: the input files for merge, the output files for split. Not sent by the tools that take one file. */
   files?: number;
-  /** Number of pages: in the result for merge and organize, in the source PDF for split, rotate, watermark and extract-text. Remove-password sends it only once the file is unlocked. */
+  /** Number of pages: in the result for merge and organize, in the source PDF for split, rotate, watermark, annotate and extract-text. Remove-password sends it only once the file is unlocked. */
   pages?: number;
   /** Watermark only: whether it is text or an image. */
   mark?: MarkKind;
+  /** Annotate only: the types of annotation in the PDF. Repeats and order do not matter. */
+  kinds?: readonly AnnotationKind[];
   /** Failure code, for "failed" events. */
   reason?: string;
 }
@@ -106,6 +125,10 @@ export function toolEvent(tool: ToolSlug, action: ToolAction, counts: ToolEventC
   if (counts.files !== undefined) data.files = fileCountBucket(counts.files);
   if (counts.pages !== undefined) data.pages = pageCountBucket(counts.pages);
   if (counts.mark !== undefined) data.mark = counts.mark;
+  if (counts.kinds !== undefined) {
+    const used = counts.kinds;
+    data.kinds = ANNOTATION_KINDS.filter((kind) => used.includes(kind)).join(",");
+  }
   if (counts.reason !== undefined) data.reason = failureReason(counts.reason);
   return { name: `${tool}-${action}`, data };
 }

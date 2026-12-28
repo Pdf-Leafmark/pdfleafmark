@@ -104,7 +104,7 @@ Goal: **clean, fast, minimal and trustworthy.** Visitors arrive with one job (fo
 
 - **Tailwind CSS** for styling and **shadcn/ui** (Radix primitives) for components. shadcn components are copied into the repo, so there is no component library dependency to maintain, and Radix handles accessibility for dialogs, dropdowns, and tabs.
 - **lucide-react** for icons.
-- **`next/font`** to self-host one font for the site. **Exception:** the watermark tool offers more fonts for the watermark text, listed in `components/watermark/fonts.ts`. They must use `preload: false`, so a font is downloaded only when a visitor chooses it, and must not be used for the site's own text. Do not load fonts or other assets from third-party CDNs (privacy and CSP).
+- **`next/font`** to self-host one font for the site. **Exception:** the watermark and annotate tools offer more fonts for the text that visitors add to a PDF (watermarks, text annotations and typed signatures), listed in `components/watermark/fonts.ts`. They must use `preload: false`, so a font is downloaded only when a visitor chooses it, and must not be used for the site's own text. Do not load fonts or other assets from third-party CDNs (privacy and CSP).
 - **dnd-kit** for drag-and-drop reordering of files and pages.
 - Do not add another UI library, animation library, or icon set without asking.
 

@@ -52,6 +52,10 @@ export default function PrivacyPage() {
           </li>
           <li>for Add watermark, whether the watermark was text or an image, never which text or image</li>
           <li>
+            for Annotate PDF, which types of annotation were added (such as highlight, note or signature), never what they
+            say, how they look, where they are or how many there are
+          </li>
+          <li>
             if it failed, the kind of problem (for example &quot;password protected&quot;, &quot;wrong
             password&quot;, &quot;out of memory&quot; or &quot;no text found&quot;)
           </li>

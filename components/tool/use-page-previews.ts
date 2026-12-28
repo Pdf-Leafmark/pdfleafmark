@@ -3,13 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PdfPreview, ThumbnailFailure } from "@/lib/browser/pdf-thumbnail";
 import type { PageSize } from "@/lib/pdf/rotate-plan";
+import type { MeasuredRun } from "@/lib/pdf/text-markup";
 
 export type DocumentState =
   | { status: "loading" }
   | { status: "ready"; pageCount: number; encrypted: boolean; canCopy: boolean }
   | { status: "error"; reason: ThumbnailFailure };
 
-export type PageState = { status: "ready"; url: string; width: number; height: number } | { status: "error" };
+export type PageState = { status: "ready"; url: string; width: number; height: number; scale: number } | { status: "error" };
 
 /**
  * Opens one PDF with pdf.js and renders the pages that are asked for, one at a time (keeps
@@ -75,6 +76,15 @@ class PagePreviewQueue {
     }
   }
 
+  /** Where a page's text is (0-based). Empty if there is none or it cannot be read. */
+  async runs(index: number): Promise<MeasuredRun[]> {
+    try {
+      return (await this.#preview?.readRuns(index)) ?? [];
+    } catch {
+      return [];
+    }
+  }
+
   dispose() {
     this.#disposed = true;
     for (const page of this.#pages.values()) if (page.status === "ready") URL.revokeObjectURL(page.url);
@@ -111,7 +121,7 @@ class PagePreviewQueue {
   }
 }
 
-/** The opened document's state, the rendered page previews (by 0-based index), a way to ask for one, and a way to read all page sizes. */
+/** The opened document's state, the rendered page previews (by 0-based index), a way to ask for one, and ways to read all page sizes and a page's text positions. */
 export function usePagePreviews(file: Blob | null, width: number) {
   const [doc, setDoc] = useState<DocumentState>({ status: "loading" });
   const [pages, setPages] = useState<Record<number, PageState>>({});
@@ -134,5 +144,7 @@ export function usePagePreviews(file: Blob | null, width: number) {
 
   const readSizes = useCallback(async () => (await queue.current?.sizes()) ?? null, []);
 
-  return { doc, pages, request, readSizes };
+  const readRuns = useCallback(async (index: number) => (await queue.current?.runs(index)) ?? [], []);
+
+  return { doc, pages, request, readSizes, readRuns };
 }

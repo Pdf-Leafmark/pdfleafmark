@@ -1,16 +1,10 @@
 import type { Metadata } from "next";
-// next/font downloads the font at build time and serves it from our own origin.
-import { Geist } from "next/font/google";
+import { geistSans } from "@/lib/site-font";
 import { Header } from "@/components/site/header";
 import { Footer } from "@/components/site/footer";
 import { Analytics } from "@/components/site/analytics";
 import { SITE_NAME, SITE_TAGLINE } from "@/lib/site";
 import "./globals.css";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
 
 export const metadata: Metadata = {
   title: {
