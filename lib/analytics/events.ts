@@ -17,6 +17,7 @@ export const TRACKED_TOOLS = [
   "rotate-pdf",
   "watermark-pdf",
   "annotate-pdf",
+  "fill-pdf-form",
   "extract-text",
   "remove-pdf-password",
 ] as const;
@@ -42,6 +43,8 @@ export const FAILURE_REASONS = [
   "load",
   // The PDF was read, but the chosen pages hold no selectable text (usually scans).
   "no-text",
+  // The PDF was read, but it has no form fields to fill in.
+  "no-fields",
   // The typed password did not open the PDF. Only that it happened, never the password.
   "wrong-password",
   "unknown",

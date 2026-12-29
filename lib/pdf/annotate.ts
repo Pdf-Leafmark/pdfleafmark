@@ -110,8 +110,7 @@ export async function annotatePdf(
   try {
     const sheets = doc.getPages();
     for (const { index, width, annotations } of pages) {
-      const writer = new PageWriter(doc, sheets[index], width, images);
-      writer.write(annotations);
+      annotatePage(doc, sheets[index], width, images, annotations);
     }
     const saved = await doc.save();
     onProgress?.(2, 2);
@@ -121,6 +120,20 @@ export async function annotatePdf(
     // Broken page tree that only fails once it is followed.
     throw new AnnotateError("invalid");
   }
+}
+
+/**
+ * Adds annotations to a page of an open document, and returns them.
+ * @param width The width of the page as shown that the annotations were placed on.
+ */
+export function annotatePage(
+  doc: PDFDocument,
+  page: PDFPage,
+  width: number,
+  images: readonly PDFImage[],
+  annotations: readonly Annotation[],
+): readonly PDFRef[] {
+  return new PageWriter(doc, page, width, images).write(annotations);
 }
 
 type Rgb = [number, number, number];
@@ -162,13 +175,14 @@ class PageWriter {
     this.#scale = shownSize(this.#box, this.#rotation).width / width;
   }
 
-  write(annotations: readonly Annotation[]) {
+  write(annotations: readonly Annotation[]): readonly PDFRef[] {
     for (const annotation of annotations) this.#write(annotation);
     const { node } = this.page;
     const existing = node.lookup(PDFName.of("Annots"));
     // A new list, because pages can share one.
     const list = this.doc.context.obj([...(existing instanceof PDFArray ? existing.asArray() : []), ...this.#added]);
     node.set(PDFName.of("Annots"), list);
+    return this.#added;
   }
 
   #write(annotation: Annotation) {

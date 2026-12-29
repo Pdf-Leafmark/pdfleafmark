@@ -57,7 +57,8 @@ export default function PrivacyPage() {
           </li>
           <li>
             if it failed, the kind of problem (for example &quot;password protected&quot;, &quot;wrong
-            password&quot;, &quot;out of memory&quot; or &quot;no text found&quot;)
+            password&quot;, &quot;out of memory&quot;, &quot;no text found&quot; or
+            &quot;no form fields&quot;)
           </li>
         </ul>
         <p className="mt-3 text-muted-foreground">

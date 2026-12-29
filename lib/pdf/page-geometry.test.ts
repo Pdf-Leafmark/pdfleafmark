@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shownSize, toPdfPoint } from "./page-geometry";
+import { fromPdfPoint, shownSize, toPdfPoint } from "./page-geometry";
 import { ROTATIONS } from "./rotation";
 
 const PAGE = { width: 800, height: 600 };
@@ -24,5 +24,13 @@ describe("toPdfPoint", () => {
     const [x, y] = toPdfPoint({ x: width, y: height }, box, rotation);
     expect(x === 10 || x === 810).toBe(true);
     expect(y === 20 || y === 620).toBe(true);
+  });
+});
+
+describe("fromPdfPoint", () => {
+  it.each(ROTATIONS)("undoes toPdfPoint on a page turned by %i", (rotation) => {
+    const box = { x: 10, y: 20, ...PAGE };
+    const point = { x: 37, y: 512 };
+    expect(fromPdfPoint(toPdfPoint(point, box, rotation), box, rotation)).toEqual(point);
   });
 });

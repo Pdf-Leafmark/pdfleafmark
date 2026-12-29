@@ -17,6 +17,15 @@ export interface NamedColor {
   value: string;
 }
 
+/** Colours for writing and drawing. */
+export const INK_COLORS: readonly NamedColor[] = [
+  { name: "Black", value: "#111111" },
+  { name: "Red", value: "#dc2626" },
+  { name: "Blue", value: "#1d4ed8" },
+  { name: "Green", value: "#15803d" },
+  { name: "Orange", value: "#c2410c" },
+];
+
 interface ColorFieldProps {
   /** Name of the radio group, unique on the page. */
   name: string;

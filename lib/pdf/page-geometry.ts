@@ -71,3 +71,18 @@ export function toPdfPoint({ x, y }: Point, box: Box, rotation: Rotation): [numb
       return [box.x + box.width - y, box.y + box.height - x];
   }
 }
+
+/** The opposite of toPdfPoint. */
+export function fromPdfPoint([x, y]: readonly [number, number], box: Box, rotation: Rotation): Point {
+  const [left, bottom] = [x - box.x, y - box.y];
+  switch (rotation) {
+    case 0:
+      return { x: left, y: box.height - bottom };
+    case 90:
+      return { x: bottom, y: left };
+    case 180:
+      return { x: box.width - left, y: bottom };
+    case 270:
+      return { x: box.height - bottom, y: box.width - left };
+  }
+}

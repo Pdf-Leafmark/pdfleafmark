@@ -88,7 +88,7 @@ export const TOOLS: readonly Tool[] = [
     name: "Fill PDF forms",
     description: "Type into form fields and save a filled-in copy.",
     group: "Edit",
-    available: false,
+    available: true,
   },
   {
     slug: "extract-text",
