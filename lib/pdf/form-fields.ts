@@ -207,19 +207,25 @@ function choicesOf(value: PDFObject | undefined): Choice[] {
   });
 }
 
-const DEFAULT_APPEARANCE = /(-?[\d.]+)\s+Tf\b/;
-const COLOR = /((?:[\d.]+\s+){1,4})(g|rg|k)(?:\s|$)/;
+/** How many numbers come before each colour operator: grey, RGB and CMYK. */
+const COLOR_PARTS = new Map([["g", 1], ["rg", 3], ["k", 4]]);
 const MAX_FONT_SIZE = 200;
 
 /** Text size and colour from a field's default appearance, such as "/Helv 10 Tf 0 0 1 rg". */
 export function textLook(look: string): { fontSize: number | null; color: string } {
-  const size = Number(DEFAULT_APPEARANCE.exec(look)?.[1] ?? 0);
-  const match = COLOR.exec(look);
-  const parts = (match?.[1].trim().split(/\s+/) ?? []).map((n) => Math.min(1, Number(n) || 0));
+  // Split into words, because one pattern for all of it can be very slow on hostile text.
+  const words = look.replaceAll("/", " /").trim().split(/\s+/);
+  const size = Number(words[words.indexOf("Tf") - 1]);
+  const operator = words.findIndex((word) => COLOR_PARTS.has(word));
+  const count = COLOR_PARTS.get(words[operator]) ?? 0;
+  const numbers = words.slice(Math.max(0, operator - count), Math.max(0, operator));
+  const parts = numbers.every((word) => /^[\d.]+$/.test(word)) ? numbers.map((n) => Math.min(1, Number(n) || 0)) : [];
   let rgb = [0, 0, 0];
-  if (match?.[2] === "g" && parts.length === 1) rgb = [parts[0], parts[0], parts[0]];
-  if (match?.[2] === "rg" && parts.length === 3) rgb = parts;
-  if (match?.[2] === "k" && parts.length === 4) rgb = parts.slice(0, 3).map((n) => (1 - n) * (1 - parts[3]));
+  if (parts.length === count) {
+    if (count === 1) rgb = [parts[0], parts[0], parts[0]];
+    if (count === 3) rgb = parts;
+    if (count === 4) rgb = parts.slice(0, 3).map((n) => (1 - n) * (1 - parts[3]));
+  }
   return {
     fontSize: size > 0 ? Math.min(size, MAX_FONT_SIZE) : null,
     color: `#${rgb.map((n) => Math.round(n * 255).toString(16).padStart(2, "0")).join("")}`,

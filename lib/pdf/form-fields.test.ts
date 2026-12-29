@@ -181,8 +181,15 @@ describe("textLook", () => {
     ["/Helv 9999 Tf", 200, "#000000"],
     ["", null, "#000000"],
     ["/Helv -4 Tf 9 9 9 rg", null, "#ffffff"],
+    ["0.5 g/Helv 12 Tf", 12, "#808080"],
+    ["1 0 rg /Helv 12 Tf", 12, "#000000"],
+    ["x 0 0 rg Tf", null, "#000000"],
   ])("reads %j", (look, fontSize, color) => {
     expect(textLook(look)).toEqual({ fontSize, color });
+  });
+
+  it.each(["1", "1 ", " "])("is quick with a hostile look that repeats %j", (part) => {
+    expect(textLook(part.repeat(400_000))).toEqual({ fontSize: null, color: "#000000" });
   });
 });
 

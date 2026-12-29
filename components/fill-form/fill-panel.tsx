@@ -177,9 +177,9 @@ export function SaveOptions({ lock, onLock, onSave }: { lock: boolean; onLock: (
           onChange={(e) => onLock(e.target.checked)}
           className="mt-0.5 size-5 shrink-0 accent-primary focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
         />
-        <span className="text-sm">
-          <span className="font-medium">Lock the answers</span>
-          <span className="block text-muted-foreground">The fields can&apos;t be filled in again in the saved copy.</span>
+        <span className="text-sm font-medium">
+          Lock the answers
+          <span className="block font-normal text-muted-foreground">The fields can&apos;t be filled in again in the saved copy.</span>
         </span>
       </label>
       <Button size="lg" onClick={onSave}>

@@ -83,6 +83,12 @@ function Sheet({ page, size, zoom, fields, form, pictures, onSign }: FormPagePro
       role="group"
       aria-label={`Page ${form.page + 1}`}
       tabIndex={-1}
+      onKeyDown={onKeyDown}
+      onFocus={(event) => {
+        const id = (event.target as HTMLElement).dataset.field;
+        if (id) form.enter(id);
+      }}
+      onBlur={form.settle}
       className={cn("overflow-auto overscroll-contain rounded outline-none", VIEW)}
     >
       <div
@@ -90,12 +96,6 @@ function Sheet({ page, size, zoom, fields, form, pictures, onSign }: FormPagePro
         data-testid="form-sheet"
         className="relative mx-auto bg-white shadow-sm"
         style={sheetStyle(size, zoom)}
-        onKeyDown={onKeyDown}
-        onFocus={(event) => {
-          const id = (event.target as HTMLElement).dataset.field;
-          if (id) form.enter(id);
-        }}
-        onBlur={form.settle}
       >
         {/* A blob: URL made in this tab, which next/image cannot help with. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}

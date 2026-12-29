@@ -101,7 +101,7 @@ function wrap(context: CanvasRenderingContext2D, text: string, width: number): s
       if (lines[lines.length - 1] !== "" && !fits(lines[lines.length - 1] + part)) lines.push("");
       lines[lines.length - 1] += part;
     };
-    for (const word of paragraph.match(/\s*\S+\s*|\s+/g) ?? []) {
+    for (const word of paragraph.match(/\S+\s*|\s+/g) ?? []) {
       if (fits(word)) add(word);
       else for (const { segment } of letters.segment(word)) add(segment);
     }
