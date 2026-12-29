@@ -6,17 +6,13 @@ import {
   RULE_THICKNESS,
   arrowHead,
   noteIcon,
-  penCurves,
 } from "@/lib/pdf/annotations";
 import type { Point } from "@/lib/pdf/page-geometry";
+import { at, strokePath } from "@/components/tool/stroke-path";
 import { faceOf } from "./use-editor";
-import type { StoredPicture } from "./use-pictures";
+import type { StoredPicture } from "@/components/tool/use-pictures";
 
-const at = ({ x, y }: Point) => `${x} ${y}`;
 const polygon = (points: readonly Point[]) => `M${points.map(at).join("L")}`;
-
-export const strokePath = (points: readonly Point[]): string =>
-  `M${at(points[0])}` + penCurves(points).map(({ c1, c2, to }) => `C${at(c1)} ${at(c2)} ${at(to)}`).join("");
 
 /** Extra width around thin lines, so they are easy to press. */
 const HIT_WIDTH = 16;

@@ -21,7 +21,7 @@ class PagePreviewQueue {
   #preview: PdfPreview | null = null;
   #pages = new Map<number, PageState>();
   #requested = new Set<number>();
-  #pending: number[] = [];
+  #pending: { index: number; hidden?: readonly string[] }[] = [];
   #running = false;
   #disposed = false;
 
@@ -58,11 +58,11 @@ class PagePreviewQueue {
     }
   }
 
-  /** Asks for a page's preview (0-based). Repeated requests are ignored. */
-  request(index: number) {
+  /** Asks for a page's preview (0-based), without the annotations in `hidden`. Repeated requests are ignored. */
+  request(index: number, hidden?: readonly string[]) {
     if (this.#disposed || this.#requested.has(index)) return;
     this.#requested.add(index);
-    this.#pending.push(index);
+    this.#pending.push({ index, hidden });
     void this.#pump();
   }
 
@@ -99,10 +99,10 @@ class PagePreviewQueue {
     this.#running = true;
     try {
       while (this.#pending.length > 0 && !this.#disposed && this.#preview) {
-        const index = this.#pending.shift()!;
+        const { index, hidden } = this.#pending.shift()!;
         let next: PageState;
         try {
-          const rendered = await this.#preview.renderPage(index, this.width);
+          const rendered = await this.#preview.renderPage(index, this.width, hidden);
           if (this.#disposed) {
             URL.revokeObjectURL(rendered.url);
             return;
@@ -140,7 +140,10 @@ export function usePagePreviews(file: Blob | null, width: number) {
     };
   }, [file, width]);
 
-  const request = useCallback((index: number) => queue.current?.request(index), []);
+  const request = useCallback(
+    (index: number, hidden?: readonly string[]) => queue.current?.request(index, hidden),
+    [],
+  );
 
   const readSizes = useCallback(async () => (await queue.current?.sizes()) ?? null, []);
 

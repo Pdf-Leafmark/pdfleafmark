@@ -4,7 +4,7 @@
 
 PDF Leafmark lets you merge, split, and work with PDF files without uploading them anywhere. There is no backend: everything happens on your device, using JavaScript and WebAssembly in your browser. The source code is open so that anyone can check this claim.
 
-> **Status:** early development. Merge, split, organize pages (reorder, rotate, remove), rotate, remove passwords, watermark, annotate, and extract text are available; other tools are planned (see [Roadmap](#roadmap)).
+> **Status:** early development. Merge, split, organize pages (reorder, rotate, remove), rotate, remove passwords, watermark, annotate, fill forms, and extract text are available; other tools are planned (see [Roadmap](#roadmap)).
 
 ## Why this exists
 
@@ -39,8 +39,7 @@ Planned tools (checked items are implemented):
 - [x] Extract text
 - [x] Watermark with text or an image
 - [x] Annotate: highlight, text, drawing, shapes, images, sticky notes and signatures
-- [ ] Annotate
-- [ ] Fill forms
+- [x] Fill in forms, with signatures and an answers file to use again
 - [ ] Compress
 - [ ] OCR for scanned documents
 
@@ -159,7 +158,7 @@ AI coding agents should read [AGENTS.md](AGENTS.md) (and [CLAUDE.md](CLAUDE.md) 
 
 1. Merge and split (done)
 2. Page reorder, rotate, and remove (done)
-3. Watermark (done), annotate (done), and form fill
+3. Watermark (done), annotate (done), and form fill (done)
 4. Compress
 5. OCR
 

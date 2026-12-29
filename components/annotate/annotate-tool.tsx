@@ -5,20 +5,21 @@ import { DropZone } from "@/components/tool/drop-zone";
 import { FileCard } from "@/components/tool/file-card";
 import { editProblem } from "@/components/tool/open-problem";
 import { SavePanel, useSaveRun } from "@/components/tool/save-run";
+import { SignatureDialog } from "@/components/tool/signature-dialog";
 import { ErrorMessage } from "@/components/tool/status-panels";
 import { usePagePreviews } from "@/components/tool/use-page-previews";
+import { usePictures, type StoredPicture } from "@/components/tool/use-pictures";
+import { isTyping, useUndoKeys } from "@/components/tool/use-undo-keys";
 import { Button } from "@/components/ui/button";
 import { readImageMark, type MarkPicture } from "@/lib/browser/watermark-image";
 import { MAX_ANNOTATE_BYTES, imageFileError, pickOnePdf } from "@/lib/files";
 import { safeBaseName } from "@/lib/pdf/split-plan";
 import { findWords, type Word } from "@/lib/pdf/text-markup";
 import { PageEditor, type PageEditorHandle } from "./page-editor";
-import { SignatureDialog } from "./signature-dialog";
 import { ToolOptions } from "./tool-options";
 import { ActionBar, ToolButtons } from "./tool-panel";
 import { analyticsKind } from "./tools";
 import { faceOf, useEditor } from "./use-editor";
-import { usePictures, type StoredPicture } from "./use-pictures";
 
 /** Preview bitmap width in device pixels. Enough to stay readable when zoomed in. */
 const PREVIEW_WIDTH = 1600;
@@ -264,6 +265,7 @@ export function AnnotateTool() {
 
 /** Undo, redo and delete from the keyboard, except while typing. */
 function useShortcuts(active: boolean, editor: ReturnType<typeof useEditor>) {
+  useUndoKeys(active, editor);
   const latest = useRef(editor);
   useEffect(() => {
     latest.current = editor;
@@ -271,17 +273,10 @@ function useShortcuts(active: boolean, editor: ReturnType<typeof useEditor>) {
   useEffect(() => {
     if (!active) return;
     function onKeyDown(event: KeyboardEvent) {
-      const { undo, redo, canUndo, canRedo, selected, remove } = latest.current;
+      const { selected, remove } = latest.current;
       const target = event.target as Element;
-      if (target.matches("textarea, select, input:not([type=radio], [type=range], [type=color])")) return;
+      if (isTyping(target)) return;
       const key = event.key.toLowerCase();
-      if ((event.ctrlKey || event.metaKey) && !event.altKey && (key === "z" || key === "y")) {
-        event.preventDefault();
-        const again = key === "y" || event.shiftKey;
-        if (again && canRedo) redo();
-        if (!again && canUndo) undo();
-        return;
-      }
       const onPage = target === document.body || target.closest("[data-annotate-page]") !== null;
       if ((key === "delete" || key === "backspace") && selected && onPage) {
         event.preventDefault();
