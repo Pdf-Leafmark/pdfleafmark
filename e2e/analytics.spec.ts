@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { protectPdf } from "../lib/pdf/test-fixtures";
+import { makeForm, protectPdf } from "../lib/pdf/test-fixtures";
 import { makePdf, pdfFile, stubClipboard, textPdfFile } from "./fixtures";
 import { ANALYTICS_ORIGIN, guardNetwork } from "./network-guard";
 import { ROUTES } from "./routes";
@@ -234,6 +234,43 @@ test.describe("analytics", () => {
       ["annotate-pdf-downloaded", data],
     ]);
     expect(guard.leaks(["secret-report", "secret-words"])).toEqual([]);
+  });
+
+  test("fill form reports the page bucket, never fields, answers or the lock", async ({ page, baseURL }) => {
+    const guard = guardNetwork(page, new URL(baseURL!).origin);
+    const events = await recordAnalytics(page);
+    const buffer = Buffer.from(await makeForm());
+
+    await page.goto("/fill-pdf-form/");
+    await page.locator('input[type="file"]').first().setInputFiles({ name: "secret-form.pdf", mimeType: "application/pdf", buffer });
+    await page.getByLabel("Full name", { exact: true }).fill("secret-words");
+    await page.getByLabel(/^Lock the answers/).check();
+    await page.getByText("Answers file", { exact: true }).click();
+    const exported = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Export" }).click();
+    await exported;
+    await page.getByRole("button", { name: "Save PDF" }).click();
+    const downloadPromise = page.waitForEvent("download");
+    await page.getByRole("link", { name: "Download secret-form-filled.pdf" }).click();
+    await downloadPromise;
+
+    const data = { tool: "fill-pdf-form", pages: "1-10" };
+    expect(await events()).toEqual([
+      ["fill-pdf-form-started", data],
+      ["fill-pdf-form-completed", data],
+      ["fill-pdf-form-downloaded", data],
+    ]);
+    expect(guard.leaks(["secret-form", "secret-words", "person.name"])).toEqual([]);
+  });
+
+  test("fill form reports a PDF without fields as a no-fields failure", async ({ page }) => {
+    const events = await recordAnalytics(page);
+    await page.goto("/fill-pdf-form/");
+    await page.locator('input[type="file"]').first().setInputFiles(pdfFile("secret-report.pdf", 12));
+    await expect(page.getByText("This PDF has no fillable fields")).toBeVisible();
+    await expect.poll(events).toEqual([
+      ["fill-pdf-form-failed", { tool: "fill-pdf-form", pages: "11-50", reason: "no-fields" }],
+    ]);
   });
 
   test("extract-text reports started, completed, copied and downloaded, never the text", async ({ page, baseURL }) => {

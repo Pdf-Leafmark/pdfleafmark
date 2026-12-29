@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import type { AnnotationKind } from "@/lib/analytics/events";
 import { isMarkup, type ItemKind } from "@/lib/annotate/items";
-import type { NamedColor } from "@/components/tool/color-field";
+import { INK_COLORS, type NamedColor } from "@/components/tool/color-field";
 
 export type ToolName = "select" | ItemKind;
 
@@ -50,14 +50,6 @@ export const HIGHLIGHT_COLORS: readonly NamedColor[] = [
   { name: "Blue", value: "#93c5fd" },
   { name: "Pink", value: "#f9a8d4" },
   { name: "Orange", value: "#fdba74" },
-];
-
-export const INK_COLORS: readonly NamedColor[] = [
-  { name: "Black", value: "#111111" },
-  { name: "Red", value: "#dc2626" },
-  { name: "Blue", value: "#1d4ed8" },
-  { name: "Green", value: "#15803d" },
-  { name: "Orange", value: "#c2410c" },
 ];
 
 /** How an item is counted in analytics. */

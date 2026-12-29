@@ -1,13 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { EMPTY_HISTORY, canRedo, canUndo, historyReducer, type History, type HistoryAction, type Items } from "./history";
-import type { Item } from "./items";
+import type { Item } from "./annotate/items";
+import { canRedo, canUndo, historyReducer, newHistory, type History as HistoryOf, type HistoryAction as ActionOn } from "./history";
 
+type Items = readonly Item[];
+type History = HistoryOf<Items>;
+type HistoryAction = ActionOn<Items>;
+
+const EMPTY_HISTORY: History = newHistory<Items>([]);
 const item = (id: number): Item => ({
   id, page: 0, kind: "rectangle", x: 0, y: 0, width: 9, height: 9, color: "#000000", thickness: 1,
 });
 const add = (id: number) => (items: Items) => [...items, item(id)];
-const run = (actions: HistoryAction[], start: History = EMPTY_HISTORY) => actions.reduce(historyReducer, start);
-const ids = (history: History) => history.items.map((i) => i.id);
+const run = (actions: HistoryAction[], start: History = EMPTY_HISTORY) => actions.reduce<History>(historyReducer, start);
+const ids = (history: History) => history.value.map((i) => i.id);
 
 describe("historyReducer", () => {
   it("undoes and redoes changes in order", () => {
@@ -45,7 +50,7 @@ describe("historyReducer", () => {
 
   it("does nothing when there is nothing to undo or redo, and can be cleared", () => {
     expect(run([{ type: "undo" }, { type: "redo" }])).toEqual(EMPTY_HISTORY);
-    expect(run([{ type: "change", change: add(1) }, { type: "clear" }])).toEqual(EMPTY_HISTORY);
+    expect(run([{ type: "change", change: add(1) }, { type: "reset", value: [] }])).toEqual(EMPTY_HISTORY);
   });
 
   it("remembers a limited number of steps", () => {

@@ -2,7 +2,6 @@
 
 import { useEffect, useReducer, useRef, useState } from "react";
 import { findFont } from "@/components/watermark/fonts";
-import { EMPTY_HISTORY, canRedo, canUndo, historyReducer, type Items } from "@/lib/annotate/history";
 import {
   isMarkup,
   keepInside,
@@ -15,10 +14,15 @@ import {
 } from "@/lib/annotate/items";
 import { measureTextItem, type FontFace } from "@/lib/browser/annotation-pictures";
 import { loadMarkFont } from "@/lib/browser/watermark-image";
+import { canRedo, canUndo, historyReducer, newHistory } from "@/lib/history";
 import { MAX_ANNOTATIONS, NOTE_CARD, NOTE_ICON } from "@/lib/pdf/annotations";
 import type { Point, Size } from "@/lib/pdf/page-geometry";
 import { DEFAULT_STYLE, isDrawing, type Style, type ToolName } from "./tools";
-import type { StoredPicture } from "./use-pictures";
+import type { StoredPicture } from "@/components/tool/use-pictures";
+
+type Items = readonly Item[];
+
+const EMPTY_HISTORY = newHistory<Items>([]);
 
 /** The font of a text. Fonts with one weight ignore bold. */
 export function faceOf({ font, bold }: Pick<TextItem, "font" | "bold">): FontFace {
@@ -69,7 +73,7 @@ interface EditorOptions {
 
 /** Everything about the annotations of the opened PDF, except the page being looked at. */
 export function useEditor({ announce, onLimit, onPage }: EditorOptions) {
-  const [history, dispatch] = useReducer(historyReducer, EMPTY_HISTORY);
+  const [history, dispatch] = useReducer(historyReducer<Items>, EMPTY_HISTORY);
   const [tool, setToolName] = useState<ToolName>("highlight");
   const [style, setStyle] = useState<Style>(DEFAULT_STYLE);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -79,7 +83,7 @@ export function useEditor({ announce, onLimit, onPage }: EditorOptions) {
   const settleTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(settleTimer.current), []);
 
-  const { items } = history;
+  const items = history.value;
   const selected = items.find((item) => item.id === selectedId) ?? null;
   const editingItem = items.find((item) => item.id === editing?.id) ?? null;
 
@@ -219,7 +223,7 @@ export function useEditor({ announce, onLimit, onPage }: EditorOptions) {
   function step(type: "undo" | "redo") {
     setEditing(null);
     setSelectedId(null);
-    const after = historyReducer(history, { type }).items;
+    const after = historyReducer(history, { type }).value;
     const changed = after.find((item) => !items.includes(item)) ?? items.find((item) => !after.includes(item));
     if (changed) onPage(changed.page);
     dispatch({ type });
@@ -228,7 +232,7 @@ export function useEditor({ announce, onLimit, onPage }: EditorOptions) {
 
   function clear() {
     clearTimeout(settleTimer.current);
-    dispatch({ type: "clear" });
+    dispatch({ type: "reset", value: [] });
     setToolName("highlight");
     setStyle(DEFAULT_STYLE);
     setSelectedId(null);

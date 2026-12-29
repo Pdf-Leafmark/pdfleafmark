@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
-import { ColorField, FIELD } from "@/components/tool/color-field";
+import { ColorField, FIELD, INK_COLORS } from "@/components/tool/color-field";
 import { RadioPills } from "@/components/tool/radio-pills";
 import { ErrorMessage } from "@/components/tool/status-panels";
 import { Button } from "@/components/ui/button";
@@ -10,8 +10,7 @@ import { drawStrokes } from "@/lib/browser/annotation-pictures";
 import { drawTextMark, loadMarkFont, readImageMark, type MarkPicture } from "@/lib/browser/watermark-image";
 import { imageFileError } from "@/lib/files";
 import type { Point } from "@/lib/pdf/page-geometry";
-import { strokePath } from "./item-art";
-import { INK_COLORS } from "./tools";
+import { strokePath } from "./stroke-path";
 
 type Way = "draw" | "type" | "image";
 

@@ -89,6 +89,9 @@ export const MAX_WATERMARK_BYTES = 300 * 1024 * 1024;
 /** Largest file the annotate tool accepts. The worker holds the input, pdf-lib's object model and the output at once; same budget as watermark. */
 export const MAX_ANNOTATE_BYTES = 300 * 1024 * 1024;
 
+/** Largest file the fill tool accepts. The worker holds the input, pdf-lib's object model and the output at once; same budget as annotate. */
+export const MAX_FILL_FORM_BYTES = 300 * 1024 * 1024;
+
 /** Largest image file that can be added to a PDF. Far more than any logo or signature needs. */
 export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 

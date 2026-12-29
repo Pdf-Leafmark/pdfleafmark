@@ -13,7 +13,7 @@
  * - The file never leaves the browser: pdf.js gets the bytes directly, and its only
  *   network requests are same-origin GETs for fonts and decoders in /vendor/.
  */
-import { GlobalWorkerOptions, PDFWorker, Util, getDocument, version, type PDFDocumentProxy } from "pdfjs-dist";
+import { AnnotationMode, GlobalWorkerOptions, PDFWorker, Util, getDocument, version, type PDFDocumentProxy } from "pdfjs-dist";
 import { allowsCopy, pageText } from "@/lib/pdf/extract-text";
 import type { PageSize } from "@/lib/pdf/rotate-plan";
 import type { MeasuredRun } from "@/lib/pdf/text-markup";
@@ -104,8 +104,11 @@ export interface PdfPreview {
   readRuns: (index: number) => Promise<MeasuredRun[]>;
   /** Every page's size as shown, in points; null for a page that cannot be read. Rejects with a ThumbnailError. */
   pageSizes: () => Promise<(PageSize | null)[]>;
-  /** Renders a page (0-based) at `width` device pixels. Rejects with a ThumbnailError. */
-  renderPage: (index: number, width: number) => Promise<PagePreview>;
+  /**
+   * Renders a page (0-based) at `width` device pixels, without the annotations in `hidden` (their pdf.js ids).
+   * Rejects with a ThumbnailError.
+   */
+  renderPage: (index: number, width: number, hidden?: readonly string[]) => Promise<PagePreview>;
   destroy: () => void;
 }
 
@@ -129,7 +132,7 @@ export async function openPreview(file: Blob, { timeoutMs = 20_000 }: { timeoutM
     readText: (index) => withTimeout(readPageText(pdf, index), timeoutMs),
     readRuns: (index) => withTimeout(readRuns(pdf, index), timeoutMs),
     pageSizes: () => withTimeout(readPageSizes(pdf), timeoutMs),
-    renderPage: (index, width) => withTimeout(renderPage(pdf, index, width), timeoutMs),
+    renderPage: (index, width, hidden) => withTimeout(renderPage(pdf, index, width, hidden), timeoutMs),
     destroy: () => void task.destroy(),
   };
 }
@@ -230,7 +233,13 @@ async function readPageSizes(pdf: PDFDocumentProxy): Promise<(PageSize | null)[]
   return sizes;
 }
 
-async function renderPage(pdf: PDFDocumentProxy, index: number, width: number): Promise<PagePreview> {
+async function renderPage(
+  pdf: PDFDocumentProxy,
+  index: number,
+  width: number,
+  hidden: readonly string[] = [],
+): Promise<PagePreview> {
+  for (const id of hidden) pdf.annotationStorage.setValue(id, { noView: true });
   const page = await pdf.getPage(index + 1);
   const base = page.getViewport({ scale: 1 });
   const viewport = page.getViewport({ scale: width / base.width });
@@ -239,7 +248,8 @@ async function renderPage(pdf: PDFDocumentProxy, index: number, width: number): 
   canvas.width = Math.max(1, Math.floor(viewport.width));
   canvas.height = Math.max(1, Math.floor(viewport.height));
   // White background: many PDFs assume paper, and transparent pages look broken.
-  await page.render({ canvas, viewport, background: "#ffffff" }).promise;
+  const annotationMode = hidden.length > 0 ? AnnotationMode.ENABLE_STORAGE : AnnotationMode.ENABLE;
+  await page.render({ canvas, viewport, background: "#ffffff", annotationMode }).promise;
 
   const blob = await new Promise<Blob>((resolve, reject) =>
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("toBlob failed"))), "image/png"),

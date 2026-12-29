@@ -2,14 +2,14 @@
 
 import { useId } from "react";
 import { ImagePlus, PenLine, Plus } from "lucide-react";
-import { ColorField, FIELD } from "@/components/tool/color-field";
+import { ColorField, FIELD, INK_COLORS } from "@/components/tool/color-field";
 import { RadioPills } from "@/components/tool/radio-pills";
 import { Slider } from "@/components/tool/slider";
 import { Button } from "@/components/ui/button";
 import { FONT_GROUPS, findFont } from "@/components/watermark/fonts";
 import { isMarkup } from "@/lib/annotate/items";
 import { cn } from "@/lib/utils";
-import { HIGHLIGHT_COLORS, INK_COLORS, hasThickness, type ToolName } from "./tools";
+import { HIGHLIGHT_COLORS, hasThickness, type ToolName } from "./tools";
 import type { Editor } from "./use-editor";
 
 const THICKNESSES = [
