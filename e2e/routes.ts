@@ -11,5 +11,6 @@ export const ROUTES = [
   { path: "/annotate-pdf/", h1: "Annotate a PDF" },
   { path: "/fill-pdf-form/", h1: "Fill in a PDF form" },
   { path: "/remove-pdf-password/", h1: "Remove a password from a PDF" },
+  { path: "/compress-pdf/", h1: "Compress PDF files" },
   { path: "/extract-text/", h1: "Extract text from a PDF" },
 ] as const;
