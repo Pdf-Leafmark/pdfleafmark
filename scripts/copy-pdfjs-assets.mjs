@@ -14,7 +14,7 @@
  *   wasm/                JPEG 2000 / JBIG2 image decoders (needs 'wasm-unsafe-eval', already in the CSP)
  *   iccs/                colour profiles
  *
- * qpdf (@neslinesli93/qpdf-wasm, qpdf 12.2.0), used to remove passwords:
+ * qpdf (@neslinesli93/qpdf-wasm, qpdf 12.2.0), used to remove passwords and to compress:
  *   qpdf.wasm            qpdf compiled to WebAssembly
  *   LICENSE, NOTICE      the licences of the wrapper (ISC) and of qpdf (Apache-2.0)
  *

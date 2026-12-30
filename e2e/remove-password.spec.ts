@@ -160,6 +160,19 @@ test.describe("remove password", () => {
 test.describe("protected files in the other tools", () => {
   const link = (page: Page, name: RegExp) => page.getByRole("link", { name });
 
+  test("compress: marks protected files and waits until they are removed", async ({ page }) => {
+    await page.goto("/compress-pdf/");
+    await page.locator('input[type="file"]').setInputFiles([await lockedPdf(), await restrictedPdf(), pdfFile("a.pdf")]);
+    await expect(page.getByText("2 files can't be compressed. Remove them to continue.")).toBeVisible();
+    await expect(link(page, /^Remove password/)).toHaveAttribute("href", PATH);
+    await expect(link(page, /^Remove restrictions/)).toHaveAttribute("href", PATH);
+    const compress = page.getByRole("button", { name: /^Compress PDF/ });
+    await expect(compress).toBeDisabled();
+    await page.getByRole("button", { name: "Remove statement.pdf" }).click();
+    await page.getByRole("button", { name: "Remove handout.pdf" }).click();
+    await expect(compress).toBeEnabled();
+  });
+
   for (const path of ["/split-pdf/", "/organize-pdf/", "/rotate-pdf/", "/watermark-pdf/", "/annotate-pdf/", "/extract-text/"]) {
     test(`${path} links to the remove password tool`, async ({ page }) => {
       await open(page, await lockedPdf(), path);

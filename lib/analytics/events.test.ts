@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { TOOLS } from "@/lib/tools";
 import {
   ANNOTATION_KINDS,
+  COMPRESS_LEVELS,
   EVENT_DATA_KEYS,
   FAILURE_REASONS,
   FILE_COUNT_BUCKETS,
@@ -150,11 +151,12 @@ describe("toolEvent", () => {
       ...PAGE_COUNT_BUCKETS,
       ...MARK_KINDS,
       ...ANNOTATION_KINDS,
+      ...COMPRESS_LEVELS,
       ...FAILURE_REASONS,
     ]);
     for (const tool of TRACKED_TOOLS) {
       for (const action of TOOL_ACTIONS) {
-        const event = toolEvent(tool, action, { files: 7, pages: 300, mark: "text", kinds: ANNOTATION_KINDS, reason: "invalid" });
+        const event = toolEvent(tool, action, { files: 7, pages: 300, mark: "text", kinds: ANNOTATION_KINDS, level: "target-size", reason: "no-gain" });
         expect(event.name.length).toBeLessThanOrEqual(50);
         for (const [key, value] of Object.entries(event.data)) {
           expect(EVENT_DATA_KEYS).toContain(key);
