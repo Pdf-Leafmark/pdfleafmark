@@ -47,7 +47,7 @@ const FAQS = [
   {
     question: "Can I highlight a scanned PDF?",
     answer:
-      "Yes. A scan is a picture without selectable text, so highlights can't snap to the words. Drag a box over them instead.",
+      "Yes. A scan is a picture without selectable text, so highlights can't snap to the words. Drag a box over them instead, or make the scan searchable with our OCR PDF tool first.",
   },
   {
     question: "Which fonts, colours and languages can I use?",

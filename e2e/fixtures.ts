@@ -159,6 +159,47 @@ export const textPdfFile = (
   options?: { forbidCopy?: boolean },
 ) => ({ name, mimeType: "application/pdf", buffer: makeTextPdf(pages, options) });
 
+/**
+ * A scan: each page is only a picture of the given lines of text, drawn by the test's browser.
+ * `lean` turns the lines by that many radians, like a page that was not straight on the scanner.
+ */
+export async function scanFile(page: Page, name: string, pages: readonly (readonly string[])[], { lean = 0 } = {}) {
+  const pictures = await page.evaluate(
+    ([sheets, angle]) =>
+      sheets.map((lines) => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 1240;
+        canvas.height = 1754;
+        const context = canvas.getContext("2d")!;
+        context.fillStyle = "#fff";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.translate(620, 877);
+        context.rotate(angle);
+        context.translate(-620, -877);
+        context.fillStyle = "#111";
+        context.font = "44px Arial, Helvetica, sans-serif";
+        lines.forEach((line, i) => context.fillText(line, 130, 200 + i * 80));
+        return canvas.toDataURL("image/png");
+      }),
+    [pages, lean] as const,
+  );
+  const doc = await PDFDocument.create();
+  for (const picture of pictures) {
+    doc.addPage([595, 842]).drawImage(await doc.embedPng(picture), { x: 0, y: 0, width: 595, height: 842 });
+  }
+  return { name, mimeType: "application/pdf", buffer: Buffer.from(await doc.save()) };
+}
+
+/** Joins the pages of several PDF files into one. */
+export async function joinFiles(name: string, files: readonly { buffer: Buffer }[]) {
+  const doc = await PDFDocument.create();
+  for (const { buffer } of files) {
+    const source = await PDFDocument.load(buffer);
+    for (const page of await doc.copyPages(source, source.getPageIndices())) doc.addPage(page);
+  }
+  return { name, mimeType: "application/pdf", buffer: Buffer.from(await doc.save()) };
+}
+
 /** Has a PDF header but nothing a parser can use. */
 export const corruptPdfFile = (name: string) => ({
   name,

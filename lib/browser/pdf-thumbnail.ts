@@ -1,7 +1,8 @@
 /**
  * Renders small previews of PDF pages, in the browser only: the first page of a file
  * (`renderThumbnail`, used by merge) or any page of an opened file (`openPreview`, used by split).
- * `openPreview` can also read a page's text (used by extract-text) and where it is (annotate).
+ * `openPreview` can also read a page's text (used by extract-text and ocr) and where it is (annotate),
+ * and make a sharp picture of a page to run OCR on.
  *
  * Import this module with `await import(...)` so pdf.js is loaded only when a file is
  * selected, never in the initial page bundle (AGENTS.md > Performance).
@@ -13,7 +14,17 @@
  * - The file never leaves the browser: pdf.js gets the bytes directly, and its only
  *   network requests are same-origin GETs for fonts and decoders in /vendor/.
  */
-import { AnnotationMode, GlobalWorkerOptions, PDFWorker, Util, getDocument, version, type PDFDocumentProxy } from "pdfjs-dist";
+import {
+  AnnotationMode,
+  GlobalWorkerOptions,
+  PDFWorker,
+  Util,
+  getDocument,
+  version,
+  type PDFDocumentProxy,
+  type PDFPageProxy,
+} from "pdfjs-dist";
+import { readingScale } from "@/lib/ocr/page-words";
 import { allowsCopy, pageText } from "@/lib/pdf/extract-text";
 import type { PageSize } from "@/lib/pdf/rotate-plan";
 import type { MeasuredRun } from "@/lib/pdf/text-markup";
@@ -91,6 +102,13 @@ export interface PagePreview {
   scale: number;
 }
 
+/** A page rendered to a PNG that is sharp enough to read text from. */
+export interface PagePicture {
+  picture: Blob;
+  width: number;
+  height: number;
+}
+
 /** An opened PDF whose pages can be rendered one by one. Call `destroy` when done with it. */
 export interface PdfPreview {
   pageCount: number;
@@ -109,38 +127,57 @@ export interface PdfPreview {
    * Rejects with a ThumbnailError.
    */
   renderPage: (index: number, width: number, hidden?: readonly string[]) => Promise<PagePreview>;
+  /** Renders a page (0-based) for OCR. Also works while the tab is in the background. Rejects with a ThumbnailError. */
+  renderForReading: (index: number) => Promise<PagePicture>;
   destroy: () => void;
 }
 
+interface PreviewOptions {
+  timeoutMs?: number;
+  /**
+   * Parses the file in a worker of its own. For long jobs: when a preview takes too long, the shared
+   * worker is stopped, with everything else that uses it. In background tabs that happens easily.
+   */
+  ownWorker?: boolean;
+}
+
 /** Opens a PDF for previewing many pages. Rejects with a ThumbnailError. */
-export async function openPreview(file: Blob, { timeoutMs = 20_000 }: { timeoutMs?: number } = {}): Promise<PdfPreview> {
-  const task = openTask(new Uint8Array(await file.arrayBuffer()));
+export async function openPreview(
+  file: Blob,
+  { timeoutMs = 20_000, ownWorker = false }: PreviewOptions = {},
+): Promise<PdfPreview> {
+  const data = new Uint8Array(await file.arrayBuffer());
+  const own = ownWorker ? new PDFWorker() : null;
+  const task = openTask(data, own ?? worker());
+  const limited = <T,>(work: Promise<T>) => withTimeout(work, timeoutMs, own ? () => own.destroy() : killWorker);
+  const destroy = () => void task.destroy().finally(() => own?.destroy());
   let pdf: PDFDocumentProxy;
   let permissions: Set<number> | null;
   try {
-    pdf = await withTimeout(task.promise, timeoutMs);
+    pdf = await limited(task.promise);
     // pdf.js returns null only for a PDF that is not encrypted.
-    permissions = await withTimeout(pdf.getPermissions(), timeoutMs);
+    permissions = await limited(pdf.getPermissions());
   } catch (error) {
-    void task.destroy();
+    destroy();
     throw error;
   }
   return {
     pageCount: pdf.numPages,
     encrypted: permissions !== null,
     canCopy: allowsCopy(permissions),
-    readText: (index) => withTimeout(readPageText(pdf, index), timeoutMs),
-    readRuns: (index) => withTimeout(readRuns(pdf, index), timeoutMs),
-    pageSizes: () => withTimeout(readPageSizes(pdf), timeoutMs),
-    renderPage: (index, width, hidden) => withTimeout(renderPage(pdf, index, width, hidden), timeoutMs),
-    destroy: () => void task.destroy(),
+    readText: (index) => limited(readPageText(pdf, index)),
+    readRuns: (index) => limited(readRuns(pdf, index)),
+    pageSizes: () => limited(readPageSizes(pdf)),
+    renderPage: (index, width, hidden) => limited(renderPage(pdf, index, width, hidden)),
+    renderForReading: (index) => limited(renderForReading(pdf, index)),
+    destroy,
   };
 }
 
-function openTask(data: Uint8Array) {
+function openTask(data: Uint8Array, parser: PDFWorker = worker()) {
   return getDocument({
     data,
-    worker: worker(),
+    worker: parser,
     cMapUrl: `${ASSETS}cmaps/`,
     standardFontDataUrl: `${ASSETS}standard_fonts/`,
     wasmUrl: `${ASSETS}wasm/`,
@@ -156,7 +193,7 @@ function openTask(data: Uint8Array) {
  * Gives up after `timeoutMs`, so a hostile file cannot keep the worker busy forever (killing
  * the worker is the only way to stop it), and turns pdf.js errors into ThumbnailErrors.
  */
-async function withTimeout<T>(work: Promise<T>, timeoutMs: number): Promise<T> {
+async function withTimeout<T>(work: Promise<T>, timeoutMs: number, stop: () => void = killWorker): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new ThumbnailError("timeout")), timeoutMs);
@@ -165,7 +202,7 @@ async function withTimeout<T>(work: Promise<T>, timeoutMs: number): Promise<T> {
     return await Promise.race([work, timeout]);
   } catch (error) {
     if (error instanceof ThumbnailError) {
-      if (error.reason === "timeout") killWorker();
+      if (error.reason === "timeout") stop();
       throw error;
     }
     throw new ThumbnailError(openFailure(error));
@@ -242,16 +279,35 @@ async function renderPage(
   for (const id of hidden) pdf.annotationStorage.setValue(id, { noView: true });
   const page = await pdf.getPage(index + 1);
   const base = page.getViewport({ scale: 1 });
-  const viewport = page.getViewport({ scale: width / base.width });
-
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.floor(viewport.width));
-  canvas.height = Math.max(1, Math.floor(viewport.height));
-  // White background: many PDFs assume paper, and transparent pages look broken.
+  const scale = width / base.width;
+  const viewport = page.getViewport({ scale });
   const annotationMode = hidden.length > 0 ? AnnotationMode.ENABLE_STORAGE : AnnotationMode.ENABLE;
-  await page.render({ canvas, viewport, background: "#ffffff", annotationMode }).promise;
+  const { picture } = await toPng(page, scale, { annotationMode });
+  return { url: URL.createObjectURL(picture), width: viewport.width, height: viewport.height, scale };
+}
 
-  const blob = await new Promise<Blob>((resolve, reject) =>
+async function renderForReading(pdf: PDFDocumentProxy, index: number): Promise<PagePicture> {
+  const page = await pdf.getPage(index + 1);
+  const scale = readingScale(page.getViewport({ scale: 1 }));
+  // Browsers pause animation frames in background tabs, and pdf.js waits for them unless it prints.
+  return toPng(page, scale, { annotationMode: AnnotationMode.ENABLE, intent: "print" });
+}
+
+async function toPng(
+  page: PDFPageProxy,
+  scale: number,
+  options: { annotationMode: number; intent?: "print" },
+): Promise<PagePicture> {
+  const viewport = page.getViewport({ scale });
+  const canvas = document.createElement("canvas");
+  const width = Math.max(1, Math.floor(viewport.width));
+  const height = Math.max(1, Math.floor(viewport.height));
+  canvas.width = width;
+  canvas.height = height;
+  // White background: many PDFs assume paper, and transparent pages look broken.
+  await page.render({ canvas, viewport, background: "#ffffff", ...options }).promise;
+
+  const picture = await new Promise<Blob>((resolve, reject) =>
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("toBlob failed"))), "image/png"),
   );
   // Release the canvas memory right away (matters on iOS Safari).
@@ -260,5 +316,5 @@ async function renderPage(
   // Frees the page's parsed resources; matters when a long document is previewed page by page.
   page.cleanup();
 
-  return { url: URL.createObjectURL(blob), width: viewport.width, height: viewport.height, scale: width / base.width };
+  return { picture, width, height };
 }

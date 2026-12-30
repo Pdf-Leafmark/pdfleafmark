@@ -114,6 +114,9 @@ export function imageFileError(file: FileLike & { size: number }): string | null
 /** Largest file the extract tool accepts. pdf.js holds the whole input in memory; same budget as the other tools. */
 export const MAX_EXTRACT_BYTES = 300 * 1024 * 1024;
 
+/** Largest file the OCR tool accepts. Pages are read one at a time, but the worker that adds the text holds the input, pdf-lib's object model and the output at once; same budget as rotate. */
+export const MAX_OCR_BYTES = 300 * 1024 * 1024;
+
 /**
  * Splits newly selected files into those that fit under `limit` together with `usedBytes`
  * already selected, and those that do not. Files are taken in order; once one does not fit,

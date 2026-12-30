@@ -13,4 +13,5 @@ export const ROUTES = [
   { path: "/remove-pdf-password/", h1: "Remove a password from a PDF" },
   { path: "/compress-pdf/", h1: "Compress PDF files" },
   { path: "/extract-text/", h1: "Extract text from a PDF" },
+  { path: "/ocr-pdf/", h1: "Make a scanned PDF searchable" },
 ] as const;

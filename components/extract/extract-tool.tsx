@@ -1,28 +1,21 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { Copy, Download } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { DropZone } from "@/components/tool/drop-zone";
-import { PageGrid } from "@/components/tool/page-grid";
 import { FileCard } from "@/components/tool/file-card";
 import { ProtectedMessage, openErrorMessage } from "@/components/tool/open-problem";
+import { PageChooser, usePageChoice } from "@/components/tool/page-chooser";
 import { ErrorMessage, ProgressPanel } from "@/components/tool/status-panels";
+import { TextResult } from "@/components/tool/text-result";
+import { ToolLink } from "@/components/tool/tool-link";
 import { usePagePreviews } from "@/components/tool/use-page-previews";
+import { Button } from "@/components/ui/button";
 import { trackToolEvent } from "@/lib/analytics/track";
 import type { ExtractRun, ExtractRunError } from "@/lib/browser/extract-text-client";
 import { MAX_EXTRACT_BYTES, partitionPdfFiles } from "@/lib/files";
 import { formatFileSize } from "@/lib/format";
-import { emptyPages, joinPages, textDirection, textFileName, type ExtractedPage } from "@/lib/pdf/extract-text";
-import {
-  formatPageRanges,
-  pageRangeErrorMessage,
-  parsePageRanges,
-  rangeIndices,
-  selectedPages,
-  togglePage,
-} from "@/lib/pdf/page-ranges";
-import { cn } from "@/lib/utils";
+import { emptyPages, type ExtractedPage } from "@/lib/pdf/extract-text";
+import { formatPageRanges } from "@/lib/pdf/page-ranges";
 
 type Phase =
   | { kind: "choosing" }
@@ -32,8 +25,12 @@ type Phase =
 /** Preview bitmap width in device pixels: a ~110 px tile at up to 2x screen density. */
 const PREVIEW_WIDTH = 220;
 
-const NO_TEXT_MESSAGE =
-  "These pages have no selectable text. They are probably scans or pictures, which this tool can't read. Choose other pages, or try a PDF where you can select the words.";
+const NO_TEXT_MESSAGE = (
+  <>
+    These pages have no selectable text. They are probably scans or pictures. Read them with our{" "}
+    <ToolLink slug="ocr-pdf">OCR tool</ToolLink>, or choose other pages.
+  </>
+);
 
 /** Error text for a failed run: what happened and what to do next. */
 function extractErrorMessage(error: ExtractRunError): string {
@@ -55,53 +52,24 @@ const pagesText = (n: number) => `${n} ${n === 1 ? "page" : "pages"}`;
 
 export function ExtractTool() {
   const [file, setFile] = useState<File | null>(null);
-  const [rangeText, setRangeText] = useState("");
   const [markers, setMarkers] = useState(false);
   const [phase, setPhase] = useState<Phase>({ kind: "choosing" });
-  const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState<ReactNode>(null);
   const [announcement, setAnnouncement] = useState("");
   const run = useRef<ExtractRun | null>(null);
   // Bumped by every start, cancel and start over, so a stale run never updates the UI.
   const generation = useRef(0);
-  const downloadUrl = useRef<string | null>(null);
   const { doc, pages, request } = usePagePreviews(file, PREVIEW_WIDTH);
-  const rangeInputId = useId();
-  const rangeHelpId = useId();
 
-  const releaseDownload = useCallback(() => {
-    if (downloadUrl.current) URL.revokeObjectURL(downloadUrl.current);
-    downloadUrl.current = null;
-  }, []);
-
-  // Stop a running extraction and free the download if the user leaves the page.
-  useEffect(
-    () => () => {
-      run.current?.cancel();
-      releaseDownload();
-    },
-    [releaseDownload],
-  );
+  // Stop a running extraction if the user leaves the page.
+  useEffect(() => () => run.current?.cancel(), []);
 
   const pageCount = doc.status === "ready" ? doc.pageCount : 0;
-  const everyPage = rangeText.trim() === "";
-  const parsed = useMemo(
-    () => (pageCount > 0 && !everyPage ? parsePageRanges(rangeText, pageCount) : null),
-    [rangeText, everyPage, pageCount],
-  );
-  const selection = useMemo(() => (parsed?.ok ? selectedPages(parsed.ranges) : new Set<number>()), [parsed]);
-  const rangeError = parsed && !parsed.ok ? pageRangeErrorMessage(parsed.error, pageCount) : null;
+  const choice = usePageChoice(pageCount, setAnnouncement, "All pages will be extracted.");
+  const { change: changeRange } = choice;
 
   const result = phase.kind === "done" ? phase.pages : null;
-  const text = useMemo(() => (result ? joinPages(result, { markers }) : ""), [result, markers]);
   const withoutText = useMemo(() => (result ? emptyPages(result) : []), [result]);
-
-  // Taps can arrive faster than React re-renders, so toggles read the latest text from here.
-  const latestRangeText = useRef(rangeText);
-  const updateRangeText = useCallback((value: string) => {
-    latestRangeText.current = value;
-    setRangeText(value);
-  }, []);
 
   function selectFile(chosenFiles: File[]) {
     const { pdfs, rejected } = partitionPdfFiles(chosenFiles);
@@ -122,38 +90,16 @@ export function ExtractTool() {
       chosenFiles.length > 1 ? `This tool reads one PDF at a time, so only ${chosen.name} was opened.` : null,
     );
     setFile(chosen);
-    updateRangeText("");
+    changeRange("");
     setAnnouncement(`${chosen.name} opened.`);
   }
 
-  const toggle = useCallback(
-    (index: number) => {
-      const { text: next, added, count } = togglePage(latestRangeText.current, index, pageCount);
-      updateRangeText(next);
-      setAnnouncement(`Page ${index + 1} ${added ? "selected" : "unselected"}. ${pagesText(count)} selected.`);
-    },
-    [pageCount, updateRangeText],
-  );
-
-  function selectAll() {
-    updateRangeText(pageCount > 1 ? `1-${pageCount}` : "1");
-    setAnnouncement(`All ${pagesText(pageCount)} selected.`);
-  }
-
-  function clearSelection() {
-    updateRangeText("");
-    setAnnouncement("Selection cleared. All pages will be extracted.");
-  }
-
   async function extract() {
-    if (!file || pageCount === 0 || rangeError) return;
-    const indices = parsed?.ok
-      ? parsed.ranges.flatMap(rangeIndices)
-      : rangeIndices({ start: 0, end: pageCount - 1 });
+    if (!file || pageCount === 0 || choice.error) return;
+    const indices = choice.indices();
     const token = ++generation.current;
     const counts = { pages: pageCount };
     setError(null);
-    setCopied(false);
     setPhase({ kind: "extracting", percent: 0 });
     setAnnouncement(`Reading the text of ${pagesText(indices.length)}.`);
     trackToolEvent("extract-text", "started", counts);
@@ -216,50 +162,14 @@ export function ExtractTool() {
   function changePages() {
     setPhase({ kind: "choosing" });
     setError(null);
-    setCopied(false);
     setAnnouncement("Back to choosing pages.");
-  }
-
-  function toggleMarkers() {
-    setMarkers((on) => !on);
-    setCopied(false);
-  }
-
-  async function copyText() {
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch {
-      setCopied(false);
-      setError("Your browser didn't allow copying. Select the text below and copy it yourself, or download it.");
-      return;
-    }
-    setError(null);
-    setCopied(true);
-    setAnnouncement("Text copied.");
-    // Only that a copy happened and the PDF's page-count range, never the text.
-    trackToolEvent("extract-text", "copied", { pages: pageCount });
-  }
-
-  function downloadText() {
-    if (!file) return;
-    releaseDownload();
-    const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
-    // Kept until the next download, Start over or leaving: revoking at once breaks Safari downloads.
-    downloadUrl.current = url;
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = textFileName(file.name);
-    link.click();
-    trackToolEvent("extract-text", "downloaded", { pages: pageCount });
   }
 
   function startOver() {
     stopRun();
-    releaseDownload();
     setFile(null);
-    updateRangeText("");
+    changeRange("");
     setMarkers(false);
-    setCopied(false);
     setError(null);
     setPhase({ kind: "choosing" });
     setAnnouncement("Cleared. Select a PDF file to start again.");
@@ -282,41 +192,31 @@ export function ExtractTool() {
           />
 
           {phase.kind === "done" ? (
-            <div className="flex flex-col gap-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <label className="mr-auto flex min-h-11 cursor-pointer items-center gap-3 text-sm">
-                  <input type="checkbox" checked={markers} onChange={toggleMarkers} className="size-4 accent-primary" />
-                  Add page markers
-                </label>
+            <TextResult
+              tool="extract-text"
+              label="Extracted text"
+              pages={phase.pages}
+              fileName={file.name}
+              pageCount={pageCount}
+              markers={markers}
+              onMarkers={setMarkers}
+              setError={setError}
+              announce={setAnnouncement}
+              actions={
                 <Button variant="ghost" onClick={changePages}>
                   Change pages
                 </Button>
-                <Button variant="outline" onClick={downloadText}>
-                  <Download aria-hidden="true" />
-                  Download .txt
-                </Button>
-                <Button onClick={copyText}>
-                  <Copy aria-hidden="true" />
-                  {copied ? "Copied" : "Copy all"}
-                </Button>
-              </div>
+              }
+            >
               {withoutText.length > 0 && (
                 <p className="rounded-lg bg-muted px-4 py-3 text-sm">
                   {withoutText.length === 1
-                    ? `Page ${withoutText[0] + 1} has no selectable text. It may be a scan or a picture.`
-                    : `Pages ${formatPageRanges(withoutText)} have no selectable text. They may be scans or pictures.`}
+                    ? `Page ${withoutText[0] + 1} has no selectable text. It may be a scan or a picture. `
+                    : `Pages ${formatPageRanges(withoutText)} have no selectable text. They may be scans or pictures. `}
+                  You can read {withoutText.length === 1 ? "it" : "them"} with our <ToolLink slug="ocr-pdf">OCR tool</ToolLink>.
                 </p>
               )}
-              {/* PDF text is untrusted: a textarea can only show it as plain text. text-base stops iOS zooming in. */}
-              <textarea
-                readOnly
-                aria-label="Extracted text"
-                value={text}
-                dir={textDirection(phase.pages)}
-                spellCheck={false}
-                className="h-[28rem] w-full resize-y rounded-lg border bg-card p-4 text-base leading-relaxed focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
-              />
-            </div>
+            </TextResult>
           ) : doc.status === "error" ? (
             <ErrorMessage>{openErrorMessage(doc.reason, file)}</ErrorMessage>
           ) : doc.status === "loading" ? (
@@ -328,50 +228,17 @@ export function ExtractTool() {
               <ProtectedMessage protection="restrictions" file={file} />
             </ErrorMessage>
           ) : (
-            <>
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor={rangeInputId} className="font-medium">
-                  Pages
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  <input
-                    id={rangeInputId}
-                    type="text"
-                    autoComplete="off"
-                    spellCheck={false}
-                    value={rangeText}
-                    onChange={(e) => updateRangeText(e.target.value)}
-                    placeholder="All pages, or for example 1-3, 5"
-                    aria-describedby={rangeHelpId}
-                    aria-invalid={rangeError ? true : undefined}
-                    // text-base keeps iOS Safari from zooming in on focus.
-                    className={cn(
-                      "h-11 min-w-0 flex-1 basis-64 rounded-md border bg-background px-3 text-base focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
-                      rangeError && "border-destructive",
-                    )}
-                  />
-                  <Button variant="ghost" onClick={selectAll}>
-                    Select all
-                  </Button>
-                  <Button variant="ghost" onClick={clearSelection} disabled={rangeText === ""}>
-                    Clear
-                  </Button>
-                  <Button className="w-full sm:w-auto" onClick={extract} disabled={rangeError !== null}>
-                    Extract text
-                  </Button>
-                </div>
-                <p id={rangeHelpId} className={cn("text-sm", rangeError ? "text-destructive" : "text-muted-foreground")}>
-                  {rangeError ?? "Leave this empty for every page, type pages, or select them below."}
-                </p>
-              </div>
-              <PageGrid
-                pageCount={pageCount}
-                pages={pages}
-                onVisible={request}
-                selected={selection}
-                onToggle={toggle}
-              />
-            </>
+            <PageChooser
+              choice={choice}
+              pageCount={pageCount}
+              pages={pages}
+              onVisible={request}
+              action={
+                <Button className="w-full sm:w-auto" onClick={extract} disabled={choice.error !== null}>
+                  Extract text
+                </Button>
+              }
+            />
           )}
         </>
       )}
