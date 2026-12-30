@@ -4,7 +4,7 @@
 
 PDF Leafmark lets you merge, split, and work with PDF files without uploading them anywhere. There is no backend: everything happens on your device, using JavaScript and WebAssembly in your browser. The source code is open so that anyone can check this claim.
 
-> **Status:** early development. Merge, split, organize pages (reorder, rotate, remove), rotate, remove passwords, watermark, annotate, fill forms, and extract text are available; other tools are planned (see [Roadmap](#roadmap)).
+> **Status:** early development. Merge, split, organize pages (reorder, rotate, remove), rotate, remove passwords, watermark, annotate, fill forms, extract text, and OCR are available; other tools are planned (see [Roadmap](#roadmap)).
 
 ## Why this exists
 
@@ -41,7 +41,7 @@ Planned tools (checked items are implemented):
 - [x] Annotate: highlight, text, drawing, shapes, images, sticky notes and signatures
 - [x] Fill in forms, with signatures and an answers file to use again
 - [ ] Compress
-- [ ] OCR for scanned documents
+- [x] OCR for scanned documents, in 13 languages
 
 ## Tech stack
 
@@ -50,6 +50,7 @@ Planned tools (checked items are implemented):
 - [`pdf-lib`](https://pdf-lib.js.org/) for creating and modifying PDFs
 - [`pdfjs-dist`](https://mozilla.github.io/pdf.js/) (pdf.js) for rendering and text extraction
 - [qpdf](https://github.com/qpdf/qpdf), compiled to WebAssembly by [`@neslinesli93/qpdf-wasm`](https://github.com/neslinesli93/qpdf-wasm), for opening protected PDFs
+- [`tesseract.js`](https://github.com/naptha/tesseract.js) (Tesseract compiled to WebAssembly) for OCR, with one self-hosted model per language
 - [`fflate`](https://github.com/101arrowz/fflate) for building ZIP files of split PDFs
 - [Vitest](https://vitest.dev/) for unit tests and [Playwright](https://playwright.dev/) for end-to-end tests
 - [Cloudflare Pages](https://pages.cloudflare.com/) for hosting static files
@@ -79,7 +80,7 @@ Then open <http://localhost:3000>.
 
 | Command | What it does |
 | --- | --- |
-| `pnpm dev` | Copies pdf.js and qpdf assets, then starts the development server |
+| `pnpm dev` | Copies pdf.js, qpdf and Tesseract assets, then starts the development server |
 | `pnpm build` | Production build (static export into `out/`), including the post-build steps |
 | `pnpm serve` | Serves the built `out/` folder locally, to preview what is deployed |
 | `pnpm lint` | Runs ESLint |
@@ -160,7 +161,7 @@ AI coding agents should read [AGENTS.md](AGENTS.md) (and [CLAUDE.md](CLAUDE.md) 
 2. Page reorder, rotate, and remove (done)
 3. Watermark (done), annotate (done), and form fill (done)
 4. Compress
-5. OCR
+5. OCR (done)
 
 ## License
 

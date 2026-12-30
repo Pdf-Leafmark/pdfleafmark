@@ -6,7 +6,7 @@
 #                            endpoint (anonymous pageviews and tool events, see /privacy/). The tracker script
 #                            itself is self-hosted (public/analytics/), so script-src stays 'self'.
 #   worker-src 'self' blob:  PDF work runs in Web Workers, some libraries start them from blob: URLs
-#   'wasm-unsafe-eval'       lets same-origin WASM compile (pdf.js image decoders, qpdf). This is NOT 'unsafe-eval'.
+#   'wasm-unsafe-eval'       lets same-origin WASM compile (pdf.js image decoders, qpdf, Tesseract). This is NOT 'unsafe-eval'.
 #   img-src blob: data:      page thumbnails are rendered to blob:/data: URLs
 #   {{INLINE_SCRIPT_HASHES}} is filled in after `next build` by scripts/csp-hashes.mjs with sha256
 #                            hashes of the inline scripts Next.js emits. A static site cannot use nonces,
@@ -19,3 +19,12 @@
   Permissions-Policy: accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=(), interest-cohort=()
   Cross-Origin-Opener-Policy: same-origin
   X-Frame-Options: DENY
+
+# Files whose names change with their content: libraries, WASM and OCR models (the folder name carries
+# the version) and the site's own scripts (the file name carries a hash). A kept copy never goes stale.
+# Without this, browsers ask again for every file on every run, and OCR could not run offline.
+# One day, not forever: a "not found" answer during a deployment would be kept just as long.
+/vendor/*
+  Cache-Control: public, max-age=86400
+/_next/static/*
+  Cache-Control: public, max-age=86400

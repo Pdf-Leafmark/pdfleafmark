@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { makeForm, protectPdf } from "../lib/pdf/test-fixtures";
-import { makePdf, pdfFile, stubClipboard, textPdfFile } from "./fixtures";
+import { makePdf, pdfFile, scanFile, stubClipboard, textPdfFile } from "./fixtures";
 import { ANALYTICS_ORIGIN, guardNetwork } from "./network-guard";
 import { ROUTES } from "./routes";
 
@@ -328,6 +328,33 @@ test.describe("analytics", () => {
       ["extract-text-started", { tool: "extract-text", pages: "1-10" }],
       ["extract-text-cancelled", { tool: "extract-text", pages: "1-10" }],
     ]);
+  });
+
+  test("ocr reports started, completed, downloaded and copied, never the text or the languages", async ({ page, baseURL }) => {
+    test.slow(); // reads a real page
+    const guard = guardNetwork(page, new URL(baseURL!).origin);
+    const events = await recordAnalytics(page);
+    await stubClipboard(page);
+
+    await page.goto("/ocr-pdf/");
+    await page.locator('input[type="file"]').setInputFiles(await scanFile(page, "secret-report.pdf", [["Garden secrets"]]));
+    await page.getByLabel("French").check();
+    await page.getByRole("button", { name: "Recognise text" }).click();
+    const downloadPromise = page.waitForEvent("download");
+    await page.getByRole("link", { name: "Download secret-report-searchable.pdf" }).click();
+    await downloadPromise;
+    await page.getByRole("tab", { name: "Text" }).click();
+    await page.getByRole("button", { name: "Copy all" }).click();
+    await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
+
+    const data = { tool: "ocr-pdf", pages: "1-10" };
+    expect(await events()).toEqual([
+      ["ocr-pdf-started", data],
+      ["ocr-pdf-completed", data],
+      ["ocr-pdf-downloaded", data],
+      ["ocr-pdf-copied", data],
+    ]);
+    expect(guard.leaks(["Garden", "secret-report"])).toEqual([]);
   });
 
   test("remove-pdf-password reports a wrong password as a category, and pages only once unlocked", async ({

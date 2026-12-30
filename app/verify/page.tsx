@@ -38,7 +38,9 @@ export default function VerifyPage() {
         <p className="mt-3 text-muted-foreground">
           Open a tool page, then turn off your internet connection (or choose &quot;Offline&quot; in
           the Network tab). Select your files and run the tool. It keeps working, because everything
-          happens in your browser.
+          happens in your browser. The one exception is OCR PDF, which first downloads its text reader and
+          the languages you choose from this site. Run it once while you are online, then try it again offline
+          without reloading the page.
         </p>
 
         <h2 className="mt-8 text-xl font-semibold">Read the source</h2>

@@ -99,7 +99,8 @@ export function joinPages(pages: readonly ExtractedPage[], { markers }: { marker
     .join("\n\n");
 }
 
-const RTL_LETTER = /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}]/u;
+/** Letters of scripts that are written from right to left. */
+export const RTL_LETTER = /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}]/u;
 
 /**
  * Reading direction of the extracted text, from its first letter, as HTML's dir="auto" does.

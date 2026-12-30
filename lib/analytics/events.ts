@@ -19,6 +19,7 @@ export const TRACKED_TOOLS = [
   "annotate-pdf",
   "fill-pdf-form",
   "extract-text",
+  "ocr-pdf",
   "remove-pdf-password",
 ] as const;
 export type ToolSlug = (typeof TRACKED_TOOLS)[number];
@@ -41,7 +42,7 @@ export const FAILURE_REASONS = [
   "worker",
   "timeout",
   "load",
-  // The PDF was read, but the chosen pages hold no selectable text (usually scans).
+  // The PDF was read, but the chosen pages hold no selectable text (usually scans), or OCR found none.
   "no-text",
   // The PDF was read, but it has no form fields to fill in.
   "no-fields",
@@ -112,7 +113,7 @@ export function failureReason(reason: string): FailureReason {
 export interface ToolEventCounts {
   /** Number of files: the input files for merge, the output files for split. Not sent by the tools that take one file. */
   files?: number;
-  /** Number of pages: in the result for merge and organize, in the source PDF for split, rotate, watermark, annotate and extract-text. Remove-password sends it only once the file is unlocked. */
+  /** Number of pages: in the result for merge and organize, in the source PDF for split, rotate, watermark, annotate, extract-text and ocr. Remove-password sends it only once the file is unlocked. */
   pages?: number;
   /** Watermark only: whether it is text or an image. */
   mark?: MarkKind;
