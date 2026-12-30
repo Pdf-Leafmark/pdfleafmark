@@ -3,6 +3,7 @@
  * Test-only: never import this from app code.
  */
 import path from "node:path";
+import { deflateSync } from "node:zlib";
 import createQpdf from "@neslinesli93/qpdf-wasm";
 import {
   PDFDocument,
@@ -10,7 +11,11 @@ import {
   PDFName,
   PDFString,
   StandardFonts,
+  concatTransformationMatrix,
   degrees,
+  drawObject,
+  popGraphicsState,
+  pushGraphicsState,
   type PDFField,
   type PDFObject,
 } from "pdf-lib";
@@ -187,4 +192,88 @@ function addSignature(doc: PDFDocument, page: number, rect: number[]) {
   );
   sheet.node.addAnnot(ref);
   doc.getForm().acroForm.addField(ref);
+}
+
+interface FakeJpegOptions {
+  width: number;
+  height: number;
+  channels?: number;
+  /** Markers of small segments to add at the start, e.g. 0xe1 for EXIF. */
+  extra?: readonly number[];
+  /** Bytes of made-up picture data. */
+  size?: number;
+}
+
+/** Has the structure of a JPEG but no picture that can be decoded. */
+export function fakeJpeg({ width, height, channels = 3, extra = [], size = 20 }: FakeJpegOptions): Uint8Array {
+  const two = (n: number) => [n >> 8, n & 255];
+  const frame = [0xff, 0xc0, ...two(8 + 3 * channels), 8, ...two(height), ...two(width), channels];
+  for (let id = 1; id <= channels; id++) frame.push(id, 0x11, 0);
+  const head = [0xff, 0xd8, ...extra.flatMap((marker) => [0xff, marker, 0, 6, 1, 2, 3, 4]), ...frame, 0xff, 0xda, 0, 3, 0];
+  const bytes = new Uint8Array(head.length + size + 2);
+  bytes.set(head);
+  bytes.set([0xff, 0xd9], bytes.length - 2);
+  return bytes;
+}
+
+/** Adds an image to a page's resources. `dict` overrides the usual entries of an RGB JPEG. */
+export function addImage(doc: PDFDocument, page: number, bytes: Uint8Array, dict: Record<string, PDFObject | string | number>) {
+  const image = doc.context.stream(bytes, {
+    Type: "XObject", Subtype: "Image", ColorSpace: "DeviceRGB", BitsPerComponent: 8, Filter: "DCTDecode", ...dict,
+  });
+  const ref = doc.context.register(image);
+  doc.getPage(page).node.setXObject(name(`Im${ref.objectNumber}`), ref);
+  return ref;
+}
+
+/** Text pages that all show the same uncompressed picture, like a watermark. */
+export async function sharedImagePdf(pages: number): Promise<Uint8Array> {
+  const doc = await PDFDocument.create();
+  const [width, height] = [600, 400];
+  const pixels = Uint8Array.from({ length: width * height * 3 }, (_, i) => 128 + 60 * Math.sin(i / 700) + 8 * Math.sin(i * i));
+  doc.addPage([420, 595]);
+  const image = addImage(doc, 0, deflateSync(pixels), { Width: width, Height: height, Filter: "FlateDecode" });
+  const key = name(`Im${image.objectNumber}`);
+  for (let page = 1; page < pages; page++) doc.addPage([420, 595]).node.setXObject(key, image);
+  for (const page of doc.getPages()) {
+    page.pushOperators(pushGraphicsState(), concatTransformationMatrix(300, 0, 0, 200, 60, 200), drawObject(key), popGraphicsState());
+  }
+  return doc.save({ useObjectStreams: false });
+}
+
+export interface PhotoPdfOptions {
+  pages?: number;
+  /** Pixels of each picture, which fills an A5 page. */
+  width?: number;
+  height?: number;
+}
+
+/** A PDF with a colourful JPEG over each whole page, like a scan, and real text on top: "P p1", ... */
+export async function photoPdf({ pages = 1, width = 1240, height = 1754 }: PhotoPdfOptions = {}): Promise<Uint8Array> {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  for (let page = 0; page < pages; page++) {
+    const sheet = doc.addPage([420, 595]);
+    const pixels = new Uint8Array(width * height * 3);
+    let noise = page + 1;
+    for (let i = 0, at = 0; i < width * height; i++) {
+      noise = (noise * 48271) % 2147483647;
+      const grain = noise % 24;
+      const x = (i % width) / width;
+      const y = i / width / height;
+      pixels[at++] = 200 * x + grain;
+      pixels[at++] = 90 + 60 * Math.sin(9 * y) + grain;
+      pixels[at++] = 200 * (1 - y) + grain;
+    }
+    const image = addImage(doc, page, deflateSync(pixels, { level: 1 }), { Width: width, Height: height, Filter: "FlateDecode" });
+    sheet.pushOperators(
+      pushGraphicsState(), concatTransformationMatrix(420, 0, 0, 595, 0, 0), drawObject(name(`Im${image.objectNumber}`)), popGraphicsState(),
+    );
+    sheet.drawText(`P p${page + 1}`, { x: 40, y: 500, size: 40, font });
+  }
+  const { files, run } = await testQpdf();
+  files.writeFile("/raw.pdf", await doc.save());
+  const { code, lines } = run(["--optimize-images", "--jpeg-quality=95", "/raw.pdf", "/photo.pdf"]);
+  if (code !== 0) throw new Error(`qpdf could not make the fixture: ${lines.join(" ")}`);
+  return files.readFile("/photo.pdf");
 }

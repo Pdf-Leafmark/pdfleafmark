@@ -39,6 +39,13 @@ for (const path of [...ROUTES.map((r) => r.path), "/does-not-exist/"]) {
   });
 }
 
+test("libraries and OCR models are kept by the browser and keep the security headers", async ({ request }) => {
+  const response = await request.get("/vendor/tesseract-7.0.0/lang/eng.traineddata.gz");
+  expect(response.status()).toBe(200);
+  expect(response.headers()["cache-control"]).toBe("public, max-age=86400");
+  expect(response.headers()["content-security-policy"]).toContain("connect-src 'self' https://gateway.umami.is;");
+});
+
 test("a route without its trailing slash redirects to the canonical path", async ({ request }) => {
   const response = await request.get("/privacy", { maxRedirects: 0 });
   expect(response.status()).toBe(308);

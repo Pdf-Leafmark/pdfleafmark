@@ -23,7 +23,7 @@ const FAQS = [
   {
     question: "Why does my PDF have no text?",
     answer:
-      "Scanned PDFs are pictures of pages, so there is no text to take out. If you can't select the words in a PDF reader, this tool can't read them either.",
+      "Scanned PDFs are pictures of pages, so there is no text to take out. If you can't select the words in a PDF reader, this tool can't read them either. Our OCR PDF tool can: it recognises the words in the pictures, also on your device.",
   },
   {
     question: "Will the text keep its layout?",
@@ -50,7 +50,7 @@ export default function ExtractTextPage() {
       promise="Copy or save the words in your PDF. Your file never leaves your browser."
       steps={STEPS}
       faqs={FAQS}
-      related={["split-pdf", "organize-pdf", "merge-pdf"]}
+      related={["ocr-pdf", "split-pdf", "organize-pdf"]}
       howToHeading="How to extract text from a PDF"
       faqHeading="Frequently asked questions about extracting text"
     >

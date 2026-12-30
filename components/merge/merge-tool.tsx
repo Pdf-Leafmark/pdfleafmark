@@ -4,12 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropZone } from "@/components/tool/drop-zone";
-import { FileList, isProtected, type ListedFile } from "@/components/tool/file-list";
+import { FileList, countBlocked, type ListedFile } from "@/components/tool/file-list";
 import { ErrorMessage, ProgressPanel, ResultPanel } from "@/components/tool/status-panels";
 import { useThumbnails } from "@/components/tool/use-thumbnails";
 import { trackToolEvent } from "@/lib/analytics/track";
 import { formatFileSize } from "@/lib/format";
-import { MAX_MERGE_BYTES, moveItem, partitionBySizeLimit, partitionPdfFiles } from "@/lib/files";
+import { MAX_MERGE_BYTES, moveItem, pickPdfs } from "@/lib/files";
 import type { MergeRun, MergeRunError } from "@/lib/browser/merge-client";
 
 type SelectedFile = ListedFile;
@@ -67,24 +67,8 @@ export function MergeTool() {
   const totalSize = files.reduce((sum, f) => sum + f.size, 0);
 
   function addFiles(selected: File[]) {
-    const { pdfs, rejected } = partitionPdfFiles(selected);
-    const { fits, tooBig } = partitionBySizeLimit(pdfs, totalSize, MAX_MERGE_BYTES);
-    const problems: string[] = [];
-    if (rejected.length > 0) {
-      const names = rejected.map((f) => f.name).join(", ");
-      problems.push(
-        rejected.length === 1
-          ? `${names} is not a PDF, so it was not added. Choose files that end in .pdf.`
-          : `${rejected.length} files are not PDFs, so they were not added (${names}). Choose files that end in .pdf.`,
-      );
-    }
-    if (tooBig.length > 0) {
-      const names = tooBig.map((f) => f.name).join(", ");
-      problems.push(
-        `${names} ${tooBig.length === 1 ? "was" : "were"} not added: the files together would be over ${formatFileSize(MAX_MERGE_BYTES)}, the most this tool can merge in a browser tab. Merge in smaller groups instead.`,
-      );
-    }
-    setError(problems.length > 0 ? problems.join(" ") : null);
+    const { fits, error: problem } = pickPdfs(selected, totalSize, MAX_MERGE_BYTES, "merge");
+    setError(problem);
     if (fits.length === 0) return;
     setFiles((current) => [
       ...current,
@@ -171,15 +155,7 @@ export function MergeTool() {
     setAnnouncement("Cleared. Select PDF files to start again.");
   }
 
-  const blocked = files.reduce(
-    (count, f) => {
-      const t = thumbnails[f.id];
-      if (t?.status === "error" && t.reason === "invalid") count.unreadable += 1;
-      if (isProtected(t)) count.protected += 1;
-      return count;
-    },
-    { unreadable: 0, protected: 0 },
-  );
+  const blocked = countBlocked(files, thumbnails);
   const canMerge = files.length >= 2 && blocked.unreadable === 0 && blocked.protected === 0;
 
   return (

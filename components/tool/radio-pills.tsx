@@ -7,6 +7,7 @@ export function RadioPills<T extends string>({
   options,
   value,
   onChange,
+  className,
 }: {
   legend: string;
   /** Name of the radio group, unique on the page. */
@@ -14,11 +15,13 @@ export function RadioPills<T extends string>({
   options: readonly { value: T; label: string }[];
   value: T;
   onChange: (value: T) => void;
+  /** Changes how the buttons are laid out, e.g. to a grid. */
+  className?: string;
 }) {
   return (
     <fieldset>
       <legend className="mb-2 font-medium">{legend}</legend>
-      <div className="flex flex-wrap gap-2">
+      <div className={cn("flex flex-wrap gap-2", className)}>
         {options.map((option) => (
           <label
             key={option.value}

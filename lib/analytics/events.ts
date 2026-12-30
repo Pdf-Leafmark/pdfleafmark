@@ -19,7 +19,9 @@ export const TRACKED_TOOLS = [
   "annotate-pdf",
   "fill-pdf-form",
   "extract-text",
+  "ocr-pdf",
   "remove-pdf-password",
+  "compress-pdf",
 ] as const;
 export type ToolSlug = (typeof TRACKED_TOOLS)[number];
 
@@ -41,12 +43,14 @@ export const FAILURE_REASONS = [
   "worker",
   "timeout",
   "load",
-  // The PDF was read, but the chosen pages hold no selectable text (usually scans).
+  // The PDF was read, but the chosen pages hold no selectable text (usually scans), or OCR found none.
   "no-text",
   // The PDF was read, but it has no form fields to fill in.
   "no-fields",
   // The typed password did not open the PDF. Only that it happened, never the password.
   "wrong-password",
+  // Compress only: no file could be made smaller. Never how large the files are.
+  "no-gain",
   "unknown",
 ] as const;
 export type FailureReason = (typeof FAILURE_REASONS)[number];
@@ -54,6 +58,10 @@ export type FailureReason = (typeof FAILURE_REASONS)[number];
 /** What a watermark is made of. Never the text or the image itself. */
 export const MARK_KINDS = ["text", "image"] as const;
 export type MarkKind = (typeof MARK_KINDS)[number];
+
+/** How strongly PDFs are compressed. Never the chosen quality, resolution or size limit. */
+export const COMPRESS_LEVELS = ["light", "recommended", "smallest", "custom", "target-size"] as const;
+export type CompressLevel = (typeof COMPRESS_LEVELS)[number];
 
 /** Which types of annotation were added. Never what they say, how they look, where they are or how many. */
 export const ANNOTATION_KINDS = [
@@ -70,7 +78,7 @@ export const ANNOTATION_KINDS = [
 export type AnnotationKind = (typeof ANNOTATION_KINDS)[number];
 
 /** The only keys an event's data may have. */
-export const EVENT_DATA_KEYS = ["tool", "files", "pages", "mark", "kinds", "reason"] as const;
+export const EVENT_DATA_KEYS = ["tool", "files", "pages", "mark", "kinds", "level", "reason"] as const;
 
 export interface ToolEventData {
   tool: ToolSlug;
@@ -79,6 +87,7 @@ export interface ToolEventData {
   mark?: MarkKind;
   /** Values from ANNOTATION_KINDS, in that order, joined with commas. */
   kinds?: string;
+  level?: CompressLevel;
   reason?: FailureReason;
 }
 
@@ -110,14 +119,16 @@ export function failureReason(reason: string): FailureReason {
 }
 
 export interface ToolEventCounts {
-  /** Number of files: the input files for merge, the output files for split. Not sent by the tools that take one file. */
+  /** Number of files: the input files for merge and compress, the output files for split. Not sent by the tools that take one file. */
   files?: number;
-  /** Number of pages: in the result for merge and organize, in the source PDF for split, rotate, watermark, annotate and extract-text. Remove-password sends it only once the file is unlocked. */
+  /** Number of pages: in the result for merge and organize, in the source PDF for split, rotate, watermark, annotate, extract-text and ocr. Remove-password sends it only once the file is unlocked. */
   pages?: number;
   /** Watermark only: whether it is text or an image. */
   mark?: MarkKind;
   /** Annotate only: the types of annotation in the PDF. Repeats and order do not matter. */
   kinds?: readonly AnnotationKind[];
+  /** Compress only: the chosen level. */
+  level?: CompressLevel;
   /** Failure code, for "failed" events. */
   reason?: string;
 }
@@ -132,6 +143,7 @@ export function toolEvent(tool: ToolSlug, action: ToolAction, counts: ToolEventC
     const used = counts.kinds;
     data.kinds = ANNOTATION_KINDS.filter((kind) => used.includes(kind)).join(",");
   }
+  if (counts.level !== undefined) data.level = counts.level;
   if (counts.reason !== undefined) data.reason = failureReason(counts.reason);
   return { name: `${tool}-${action}`, data };
 }

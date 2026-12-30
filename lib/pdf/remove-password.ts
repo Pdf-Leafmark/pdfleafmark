@@ -7,16 +7,9 @@
  * qpdf rewrites the file object by object, so pages, forms, bookmarks and metadata stay as they
  * are. It does not guess passwords: a file that needs one can only be opened with it.
  */
-import type { Qpdf, QpdfRun } from "./qpdf";
+import { countPages, failureOf, progressPercent, succeeded, type Qpdf, type QpdfFailure } from "./qpdf";
 
-export type RemovePasswordFailure =
-  /** The file needs a password, and this is not it. */
-  | "wrong-password"
-  /** Protected in a way that has no password, e.g. with a certificate. */
-  | "encrypted"
-  /** The file is damaged or is not a PDF. */
-  | "invalid"
-  | "memory";
+export type RemovePasswordFailure = QpdfFailure;
 
 export class RemovePasswordError extends Error {
   constructor(readonly reason: RemovePasswordFailure) {
@@ -59,13 +52,16 @@ export function removePassword(
       const result = qpdf.run(
         ["--decrypt", "--progress", "--password-mode=bytes", `--password-file=${PASSWORD}`, INPUT, OUTPUT],
         (line) => {
-          const percent = /write progress: (\d+)%$/.exec(line)?.[1];
-          if (percent) onProgress?.(Number(percent), 100);
+          const percent = progressPercent(line);
+          if (percent !== null) onProgress?.(percent, 100);
         },
       );
       if (succeeded(result)) {
         written.push(OUTPUT);
-        return { bytes: qpdf.files.readFile(OUTPUT), pageCount: countPages(qpdf) };
+        const pageCount = countPages(qpdf, OUTPUT);
+        // qpdf can rewrite a damaged file that has no readable pages. That is not a useful result.
+        if (pageCount === null) throw new RemovePasswordError("invalid");
+        return { bytes: qpdf.files.readFile(OUTPUT), pageCount };
       }
       failure = failureOf(result);
       if (failure !== "wrong-password") break;
@@ -85,22 +81,4 @@ function passwordBytes(password: string): Uint8Array[] {
   const codes = Array.from(password, (letter) => letter.codePointAt(0)!);
   const differs = codes.some((code) => code > 0x7f) && codes.every((code) => code <= 0xff);
   return differs ? [utf8, Uint8Array.from(codes)] : [utf8];
-}
-
-const succeeded = ({ code }: QpdfRun) => code === 0 || code === 3;
-
-function failureOf({ lines }: QpdfRun): RemovePasswordFailure {
-  const text = lines.join("\n");
-  if (/invalid password/.test(text)) return "wrong-password";
-  if (/unsupported encryption/i.test(text)) return "encrypted";
-  if (/bad_alloc|out of memory/i.test(text)) return "memory";
-  return "invalid";
-}
-
-function countPages(qpdf: Qpdf): number {
-  const result = qpdf.run(["--show-npages", OUTPUT]);
-  const count = Number(result.lines.find((line) => /^\d+$/.test(line)));
-  // qpdf can rewrite a damaged file that has no readable pages. That is not a useful result.
-  if (!succeeded(result) || !(count > 0)) throw new RemovePasswordError("invalid");
-  return count;
 }

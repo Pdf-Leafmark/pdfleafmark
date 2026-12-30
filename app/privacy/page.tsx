@@ -56,9 +56,13 @@ export default function PrivacyPage() {
             say, how they look, where they are or how many there are
           </li>
           <li>
+            for Compress PDF, which level was chosen (for example Recommended), never your own settings, the size limit or
+            how large the files are
+          </li>
+          <li>
             if it failed, the kind of problem (for example &quot;password protected&quot;, &quot;wrong
-            password&quot;, &quot;out of memory&quot;, &quot;no text found&quot; or
-            &quot;no form fields&quot;)
+            password&quot;, &quot;out of memory&quot;, &quot;no text found&quot;, &quot;no form
+            fields&quot; or &quot;can&apos;t be made smaller&quot;)
           </li>
         </ul>
         <p className="mt-3 text-muted-foreground">

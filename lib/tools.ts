@@ -60,7 +60,7 @@ export const TOOLS: readonly Tool[] = [
     name: "Compress PDF",
     description: "Make a PDF smaller so it is easier to email or share.",
     group: "Edit",
-    available: false,
+    available: true,
   },
   {
     slug: "watermark-pdf",
@@ -102,7 +102,7 @@ export const TOOLS: readonly Tool[] = [
     name: "OCR PDF",
     description: "Recognise text in scanned PDFs so you can search and copy it.",
     group: "Convert / Extract",
-    available: false,
+    available: true,
   },
   {
     slug: "pdf-to-images",
