@@ -83,6 +83,12 @@ export const MAX_ROTATE_BYTES = 300 * 1024 * 1024;
  */
 export const MAX_REMOVE_PASSWORD_BYTES = 300 * 1024 * 1024;
 
+/**
+ * Most bytes the compress tool accepts in total. Files are compressed one at a time, so the peak
+ * depends on the largest one; the total matters because the results and their ZIP are kept.
+ */
+export const MAX_COMPRESS_BYTES = 300 * 1024 * 1024;
+
 /** Largest file the watermark tool accepts. The worker holds the input, pdf-lib's object model and the output at once; same budget as rotate. */
 export const MAX_WATERMARK_BYTES = 300 * 1024 * 1024;
 
@@ -133,4 +139,35 @@ export function partitionBySizeLimit<T extends { size: number }>(
     }
   }
   return { fits, tooBig };
+}
+
+/**
+ * The PDFs to add to a tool that takes several, and what to tell the user about the others.
+ * @param verb What the tool does, e.g. "merge".
+ */
+export function pickPdfs<T extends FileLike & { size: number }>(
+  files: readonly T[],
+  usedBytes: number,
+  limit: number,
+  verb: string,
+): { fits: T[]; error: string | null } {
+  const { pdfs, rejected } = partitionPdfFiles(files);
+  const { fits, tooBig } = partitionBySizeLimit(pdfs, usedBytes, limit);
+  const problems: string[] = [];
+  if (rejected.length > 0) {
+    const names = rejected.map((f) => f.name).join(", ");
+    problems.push(
+      rejected.length === 1
+        ? `${names} is not a PDF, so it was not added. Choose files that end in .pdf.`
+        : `${rejected.length} files are not PDFs, so they were not added (${names}). Choose files that end in .pdf.`,
+    );
+  }
+  if (tooBig.length > 0) {
+    const names = tooBig.map((f) => f.name).join(", ");
+    const action = `${verb.charAt(0).toUpperCase()}${verb.slice(1)}`;
+    problems.push(
+      `${names} ${tooBig.length === 1 ? "was" : "were"} not added: the files together would be over ${formatFileSize(limit)}, the most this tool can ${verb} in a browser tab. ${action} in smaller groups instead.`,
+    );
+  }
+  return { fits, error: problems.length > 0 ? problems.join(" ") : null };
 }

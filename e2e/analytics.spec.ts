@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { makeForm, protectPdf } from "../lib/pdf/test-fixtures";
+import { makeForm, photoPdf, protectPdf } from "../lib/pdf/test-fixtures";
 import { makePdf, pdfFile, scanFile, stubClipboard, textPdfFile } from "./fixtures";
 import { ANALYTICS_ORIGIN, guardNetwork } from "./network-guard";
 import { ROUTES } from "./routes";
@@ -386,6 +386,66 @@ test.describe("analytics", () => {
       [`${tool}-downloaded`, { tool, pages: "11-50" }],
     ]);
     expect(guard.leaks(["secret-report", "tulip", "daisy"])).toEqual([]);
+  });
+
+  test("compress reports counts and the level, never sizes or settings", async ({ page, baseURL }) => {
+    const guard = guardNetwork(page, new URL(baseURL!).origin);
+    const events = await recordAnalytics(page);
+    const buffer = Buffer.from(await photoPdf());
+
+    await page.goto("/compress-pdf/");
+    test.skip(!(await page.evaluate(() => "OffscreenCanvas" in window)), "this browser build can't save images again");
+    await page.locator('input[type="file"]').setInputFiles({ name: "secret-report.pdf", mimeType: "application/pdf", buffer });
+    await page.getByRole("radio", { name: "Target size" }).check();
+    await page.getByLabel("Largest size for each file, in MB").fill("0.1234");
+    await page.getByRole("checkbox", { name: "Make images grey" }).check();
+    await page.getByRole("button", { name: "Compress PDF" }).click();
+    const downloadPromise = page.waitForEvent("download");
+    await page.getByRole("link", { name: "Download secret-report-compressed.pdf" }).click();
+    await downloadPromise;
+
+    const data = { tool: "compress-pdf", files: "1", level: "target-size" };
+    expect(await events()).toEqual([
+      ["compress-pdf-started", data],
+      ["compress-pdf-completed", { ...data, pages: "1-10" }],
+      ["compress-pdf-downloaded", { ...data, pages: "1-10" }],
+    ]);
+    expect(guard.leaks(["secret-report", "0.1234"])).toEqual([]);
+  });
+
+  test("compress reports a file that can't get smaller, and a cancel", async ({ page }) => {
+    const events = await recordAnalytics(page);
+    await page.goto("/compress-pdf/");
+    await page.locator('input[type="file"]').setInputFiles(pdfFile("a.pdf"));
+    await page.getByRole("radio", { name: "Light" }).check();
+    await page.getByRole("checkbox", { name: "Remove document details" }).check();
+    const compress = page.getByRole("button", { name: "Compress PDF" });
+    // Hold back qpdf, so the run stays active until it is cancelled.
+    await page.route("**/qpdf.wasm", () => {});
+    await compress.click();
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await page.unroute("**/qpdf.wasm");
+
+    // The compressed copy itself can't be compressed any further.
+    await compress.click();
+    const downloadPromise = page.waitForEvent("download");
+    await page.getByRole("link", { name: "Download a-compressed.pdf" }).click();
+    const compact = await (await downloadPromise).path();
+    await page.getByRole("button", { name: "Start over" }).click();
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "b.pdf", mimeType: "application/pdf", buffer: readFileSync(compact),
+    });
+    await page.getByRole("radio", { name: "Light" }).check();
+    await compress.click();
+    await expect(page.getByText("This PDF is already compact")).toBeVisible();
+
+    const recorded = await events();
+    const data = { tool: "compress-pdf", files: "1", level: "light" };
+    expect(recorded[1]).toEqual(["compress-pdf-cancelled", data]);
+    expect(recorded.at(-1)).toEqual([
+      "compress-pdf-failed",
+      { ...data, pages: "1-10", reason: "no-gain" },
+    ]);
   });
 
   test("merge reports a cancel", async ({ page }) => {

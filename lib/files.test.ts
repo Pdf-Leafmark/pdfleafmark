@@ -6,6 +6,7 @@ import {
   partitionBySizeLimit,
   partitionPdfFiles,
   pickOnePdf,
+  pickPdfs,
   imageFileError,
 } from "./files";
 
@@ -109,5 +110,31 @@ describe("imageFileError", () => {
     expect(imageFileError({ name: "a.svg", type: "image/svg+xml", size: 10 })).toContain("not a PNG or JPG");
     expect(imageFileError({ name: "a.heic", type: "", size: 10 })).toContain("not a PNG or JPG");
     expect(imageFileError({ name: "a.png", type: "image/png", size: MAX_IMAGE_BYTES + 1 })).toContain("smaller image");
+  });
+});
+
+describe("pickPdfs", () => {
+  const file = (name: string, size = 10) => ({ name, size, type: "" });
+
+  it("takes PDFs without a message", () => {
+    expect(pickPdfs([file("a.pdf"), file("b.pdf")], 0, 100, "merge")).toEqual({
+      fits: [file("a.pdf"), file("b.pdf")],
+      error: null,
+    });
+  });
+
+  it("names the files it leaves out, and why", () => {
+    const { fits, error } = pickPdfs([file("a.pdf"), file("b.txt"), file("big.pdf", 95)], 0, 100, "compress");
+    expect(fits).toEqual([file("a.pdf")]);
+    expect(error).toContain("b.txt is not a PDF, so it was not added.");
+    expect(error).toContain("big.pdf was not added");
+    expect(error).toContain("the most this tool can compress in a browser tab. Compress in smaller groups instead.");
+  });
+
+  it("counts what is already there, and several problems at once", () => {
+    const { fits, error } = pickPdfs([file("a.txt"), file("b.txt"), file("c.pdf"), file("d.pdf")], 95, 100, "merge");
+    expect(fits).toEqual([]);
+    expect(error).toContain("2 files are not PDFs, so they were not added (a.txt, b.txt).");
+    expect(error).toContain("c.pdf, d.pdf were not added");
   });
 });

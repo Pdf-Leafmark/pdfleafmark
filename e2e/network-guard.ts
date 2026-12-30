@@ -1,6 +1,7 @@
 import type { Page, Request } from "@playwright/test";
 import {
   ANNOTATION_KINDS,
+  COMPRESS_LEVELS,
   EVENT_DATA_KEYS,
   FAILURE_REASONS,
   FILE_COUNT_BUCKETS,
@@ -25,7 +26,7 @@ const ANALYTICS_PAYLOAD_KEYS = new Set([
   "website", "screen", "language", "title", "hostname", "url", "referrer", "tag", "id", "salt", "name", "data",
 ]);
 const ANALYTICS_DATA_VALUES = new Set<string>([
-  ...TRACKED_TOOLS, ...FILE_COUNT_BUCKETS, ...PAGE_COUNT_BUCKETS, ...MARK_KINDS, ...ANNOTATION_KINDS, ...FAILURE_REASONS,
+  ...TRACKED_TOOLS, ...FILE_COUNT_BUCKETS, ...PAGE_COUNT_BUCKETS, ...MARK_KINDS, ...ANNOTATION_KINDS, ...COMPRESS_LEVELS, ...FAILURE_REASONS,
 ]);
 
 /** Returns why an analytics request body is not allowed, or null if it only has harmless values. */

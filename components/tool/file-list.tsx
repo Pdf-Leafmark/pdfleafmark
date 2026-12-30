@@ -211,8 +211,19 @@ export function isProtected(thumbnail: ThumbnailState | undefined): boolean {
   return thumbnail?.status === "error" && (thumbnail.reason === "password" || thumbnail.reason === "certificate");
 }
 
+/** How many files can't be used, and why. */
+export function countBlocked(files: readonly ListedFile[], thumbnails: Readonly<Record<string, ThumbnailState>>) {
+  const count = { unreadable: 0, protected: 0 };
+  for (const { id } of files) {
+    const thumbnail = thumbnails[id];
+    if (thumbnail?.status === "error" && thumbnail.reason === "invalid") count.unreadable += 1;
+    if (isProtected(thumbnail)) count.protected += 1;
+  }
+  return count;
+}
+
 /** Fixed-size slot, so rows do not jump when the preview arrives. */
-function ThumbnailSlot({ name, thumbnail }: { name: string; thumbnail: ThumbnailState }) {
+export function ThumbnailSlot({ name, thumbnail }: { name: string; thumbnail: ThumbnailState }) {
   return (
     <div className="flex h-20 w-16 shrink-0 items-center justify-center overflow-hidden rounded border bg-muted">
       {thumbnail.status === "ready" ? (
@@ -239,12 +250,12 @@ function ThumbnailSlot({ name, thumbnail }: { name: string; thumbnail: Thumbnail
 
 const FAILURE_TEXT = {
   password: "Password protected",
-  certificate: "Protected with a certificate, so it can't be merged",
+  certificate: "Protected with a certificate, so it can't be opened here",
   invalid: "This file can't be read. It may be damaged.",
   timeout: "Preview took too long",
 } as const;
 
-function FileDetails({ file, thumbnail }: { file: File; thumbnail: ThumbnailState }) {
+export function FileDetails({ file, thumbnail }: { file: File; thumbnail: ThumbnailState }) {
   const { size } = file;
   if (thumbnail.status === "error") {
     return (

@@ -40,7 +40,7 @@ Planned tools (checked items are implemented):
 - [x] Watermark with text or an image
 - [x] Annotate: highlight, text, drawing, shapes, images, sticky notes and signatures
 - [x] Fill in forms, with signatures and an answers file to use again
-- [ ] Compress
+- [x] Compress: levels, own settings or a size limit
 - [x] OCR for scanned documents, in 13 languages
 
 ## Tech stack
@@ -49,7 +49,7 @@ Planned tools (checked items are implemented):
 - React 19, TypeScript, [Tailwind CSS](https://tailwindcss.com/) 4, [shadcn/ui](https://ui.shadcn.com/) (Radix), [dnd-kit](https://dndkit.com/), [lucide-react](https://lucide.dev/)
 - [`pdf-lib`](https://pdf-lib.js.org/) for creating and modifying PDFs
 - [`pdfjs-dist`](https://mozilla.github.io/pdf.js/) (pdf.js) for rendering and text extraction
-- [qpdf](https://github.com/qpdf/qpdf), compiled to WebAssembly by [`@neslinesli93/qpdf-wasm`](https://github.com/neslinesli93/qpdf-wasm), for opening protected PDFs
+- [qpdf](https://github.com/qpdf/qpdf), compiled to WebAssembly by [`@neslinesli93/qpdf-wasm`](https://github.com/neslinesli93/qpdf-wasm), for opening protected PDFs and compressing
 - [`tesseract.js`](https://github.com/naptha/tesseract.js) (Tesseract compiled to WebAssembly) for OCR, with one self-hosted model per language
 - [`fflate`](https://github.com/101arrowz/fflate) for building ZIP files of split PDFs
 - [Vitest](https://vitest.dev/) for unit tests and [Playwright](https://playwright.dev/) for end-to-end tests
@@ -160,7 +160,7 @@ AI coding agents should read [AGENTS.md](AGENTS.md) (and [CLAUDE.md](CLAUDE.md) 
 1. Merge and split (done)
 2. Page reorder, rotate, and remove (done)
 3. Watermark (done), annotate (done), and form fill (done)
-4. Compress
+4. Compress (done)
 5. OCR (done)
 
 ## License

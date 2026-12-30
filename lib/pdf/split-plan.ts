@@ -58,7 +58,8 @@ function rangeLabel({ start, end }: PageRange): string {
 }
 
 /** Appends (2), (3), ... to repeated names so every output, and every ZIP entry, is distinct. */
-function uniqueNames(names: readonly string[]): string[] {
+/** Makes repeated ".pdf" names distinct: "a.pdf", "a (2).pdf". */
+export function uniqueNames(names: readonly string[]): string[] {
   const used = new Set<string>();
   return names.map((name) => {
     let candidate = name;
