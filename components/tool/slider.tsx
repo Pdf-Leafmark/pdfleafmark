@@ -7,12 +7,13 @@ interface SliderProps {
   unit: string;
   min: number;
   max: number;
+  step?: number;
   value: number;
   onChange: (value: number) => void;
 }
 
 /** A labelled slider that shows its value. */
-export function Slider({ label, unit, min, max, value, onChange }: SliderProps) {
+export function Slider({ label, unit, min, max, step = 5, value, onChange }: SliderProps) {
   const id = useId();
   return (
     <div>
@@ -30,7 +31,7 @@ export function Slider({ label, unit, min, max, value, onChange }: SliderProps) 
         type="range"
         min={min}
         max={max}
-        step={5}
+        step={step}
         value={value}
         aria-valuetext={`${value}${unit}`}
         onChange={(e) => onChange(Number(e.target.value))}

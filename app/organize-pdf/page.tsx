@@ -54,7 +54,7 @@ export default function OrganizePdfPage() {
       promise="Reorder, rotate, duplicate or delete pages. Your file never leaves your browser."
       steps={STEPS}
       faqs={FAQS}
-      related={["merge-pdf", "split-pdf", "rotate-pdf"]}
+      related={["merge-pdf", "add-page-numbers", "rotate-pdf"]}
       howToHeading="How to organize the pages of a PDF"
       faqHeading="Frequently asked questions about organizing PDF pages"
     >
