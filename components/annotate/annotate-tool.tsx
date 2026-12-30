@@ -1,12 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { DropZone } from "@/components/tool/drop-zone";
-import { FileCard } from "@/components/tool/file-card";
-import { editProblem } from "@/components/tool/open-problem";
-import { SavePanel, useSaveRun } from "@/components/tool/save-run";
+import { useSaveRun } from "@/components/tool/save-run";
 import { SignatureDialog } from "@/components/tool/signature-dialog";
-import { ErrorMessage } from "@/components/tool/status-panels";
+import { SinglePdfTool } from "@/components/tool/single-pdf-tool";
 import { usePagePreviews } from "@/components/tool/use-page-previews";
 import { usePictures, type StoredPicture } from "@/components/tool/use-pictures";
 import { isTyping, useUndoKeys } from "@/components/tool/use-undo-keys";
@@ -166,100 +163,77 @@ export function AnnotateTool() {
   }
 
   function workspace() {
-    const problem = editProblem(doc, file);
-    if (problem) return <ErrorMessage>{problem}</ErrorMessage>;
-    if (doc.status === "loading") {
-      return (
-        <p className="text-sm text-muted-foreground" role="status">
-          Opening the PDF…
-        </p>
-      );
-    }
-    return (
-      // Computers: a slim panel with the tools and options beside the page. It grows past the site's column, up to 90rem,
-      // so the page is large at 100%. Phones: the page, the options, then the tools in a bar at the bottom.
-      <div
-        ref={workspaceArea}
-        className="flex scroll-mt-4 flex-col gap-4 md:mx-[min(0px,calc(50%-min(50vw-2rem,45rem)))] md:grid md:grid-cols-[10.5rem_minmax(0,1fr)] md:grid-rows-[auto_1fr] md:gap-y-0"
-      >
-        <div className="sticky bottom-0 z-20 order-3 min-w-0 rounded-xl border bg-card shadow-lg md:static md:order-none md:rounded-b-none md:shadow-none">
-          <ActionBar editor={editor} />
-          <ToolButtons editor={editor} />
-        </div>
-        <div className="order-1 min-w-0 md:sticky md:top-4 md:order-none md:col-start-2 md:row-span-2 md:row-start-1 md:self-start">
-          <PageEditor
-            ref={pageEditor}
-            page={pages[pageIndex]}
-            index={pageIndex}
-            pageCount={pageCount}
-            onPage={showPage}
-            editor={editor}
-            words={words}
-            pictures={pictures.pictures}
-            onPlace={withPicture}
-            announce={setAnnouncement}
-          />
-        </div>
-        <div className="order-2 flex min-w-0 flex-col gap-5 md:order-none md:self-start md:rounded-b-xl md:border md:border-t-0 md:bg-card md:p-2">
-          <ToolOptions
-            editor={editor}
-            hasText={words.length > 0}
-            hasImage={image !== null}
-            hasSignature={signature !== null}
-            onChooseImage={() => imageInput.current?.click()}
-            onSignature={() => setSigning(true)}
-            onInsert={() => {
-              const { tool } = editor;
-              if (tool !== "select") withPicture((picture) => pageEditor.current?.insert(tool, picture));
-            }}
-          />
-          <input
-            ref={imageInput}
-            data-testid="annotate-image"
-            type="file"
-            accept="image/png,image/jpeg"
-            aria-label="Image file"
-            className="hidden"
-            onChange={(e) => {
-              const next = e.target.files?.[0];
-              if (next) void openImage(next);
-              e.target.value = "";
-            }}
-          />
-          <div className="flex flex-col gap-2 text-center">
-            <Button size="lg" onClick={savePdf} disabled={items.length === 0}>
-              Save PDF
-            </Button>
-            <p role="status" className="text-sm text-muted-foreground">
-              {items.length === 0 ? "Nothing added yet" : `${countText(items.length, "annotation")} added`}
-            </p>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  function content() {
-    if (save.phase.kind !== "editing") return <SavePanel save={save} onStartOver={startOver} />;
-    if (!file) return <DropZone onFiles={selectFile} buttonLabel="Select a PDF file" multiple={false} />;
     return (
       <>
-        <FileCard file={file} pages={doc.status === "ready" && countText(pageCount, "page")} onChooseOther={startOver} />
-        {workspace()}
+        {/* Computers: a slim panel with the tools and options beside the page. It grows past the site's column, up to 90rem,
+            so the page is large at 100%. Phones: the page, the options, then the tools in a bar at the bottom. */}
+        <div
+          ref={workspaceArea}
+          className="flex scroll-mt-4 flex-col gap-4 md:mx-[min(0px,calc(50%-min(50vw-2rem,45rem)))] md:grid md:grid-cols-[10.5rem_minmax(0,1fr)] md:grid-rows-[auto_1fr] md:gap-y-0"
+        >
+          <div className="sticky bottom-0 z-20 order-3 min-w-0 rounded-xl border bg-card shadow-lg md:static md:order-none md:rounded-b-none md:shadow-none">
+            <ActionBar editor={editor} />
+            <ToolButtons editor={editor} />
+          </div>
+          <div className="order-1 min-w-0 md:sticky md:top-4 md:order-none md:col-start-2 md:row-span-2 md:row-start-1 md:self-start">
+            <PageEditor
+              ref={pageEditor}
+              page={pages[pageIndex]}
+              index={pageIndex}
+              pageCount={pageCount}
+              onPage={showPage}
+              editor={editor}
+              words={words}
+              pictures={pictures.pictures}
+              onPlace={withPicture}
+              announce={setAnnouncement}
+            />
+          </div>
+          <div className="order-2 flex min-w-0 flex-col gap-5 md:order-none md:self-start md:rounded-b-xl md:border md:border-t-0 md:bg-card md:p-2">
+            <ToolOptions
+              editor={editor}
+              hasText={words.length > 0}
+              hasImage={image !== null}
+              hasSignature={signature !== null}
+              onChooseImage={() => imageInput.current?.click()}
+              onSignature={() => setSigning(true)}
+              onInsert={() => {
+                const { tool } = editor;
+                if (tool !== "select") withPicture((picture) => pageEditor.current?.insert(tool, picture));
+              }}
+            />
+            <input
+              ref={imageInput}
+              data-testid="annotate-image"
+              type="file"
+              accept="image/png,image/jpeg"
+              aria-label="Image file"
+              className="hidden"
+              onChange={(e) => {
+                const next = e.target.files?.[0];
+                if (next) void openImage(next);
+                e.target.value = "";
+              }}
+            />
+            <div className="flex flex-col gap-2 text-center">
+              <Button size="lg" onClick={savePdf} disabled={items.length === 0}>
+                Save PDF
+              </Button>
+              <p role="status" className="text-sm text-muted-foreground">
+                {items.length === 0 ? "Nothing added yet" : `${countText(items.length, "annotation")} added`}
+              </p>
+            </div>
+          </div>
+        </div>
+        {signing && <SignatureDialog onUse={addSignature} onClose={() => setSigning(false)} />}
       </>
     );
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      {error && <ErrorMessage onDismiss={() => setError(null)}>{error}</ErrorMessage>}
-      {content()}
-      {signing && <SignatureDialog onUse={addSignature} onClose={() => setSigning(false)} />}
-      {/* Screen-reader announcements for opened files, changes, progress and results. */}
-      <p aria-live="polite" className="sr-only">
-        {announcement}
-      </p>
-    </div>
+    <SinglePdfTool {...{ file, doc, save, error, setError, announcement }} onFiles={selectFile} onStartOver={startOver}>
+      {workspace}
+    </SinglePdfTool>
   );
 }
 
