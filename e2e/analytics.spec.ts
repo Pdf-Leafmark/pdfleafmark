@@ -211,6 +211,28 @@ test.describe("analytics", () => {
     expect(guard.leaks(["secret-report", "secret-words"])).toEqual([]);
   });
 
+  test("page numbers report the page bucket only, never the text or the settings", async ({ page, baseURL }) => {
+    const guard = guardNetwork(page, new URL(baseURL!).origin);
+    const events = await recordAnalytics(page);
+
+    await page.goto("/add-page-numbers/");
+    await page.locator('input[type="file"]').setInputFiles(pdfFile("secret-report.pdf", 12));
+    await page.getByRole("radio", { name: "Custom", exact: true }).check();
+    await page.getByRole("textbox", { name: "Custom text" }).fill("secret-words {n}");
+    await page.getByRole("button", { name: "Save PDF" }).click();
+    const downloadPromise = page.waitForEvent("download");
+    await page.getByRole("link", { name: "Download secret-report-numbered.pdf" }).click();
+    await downloadPromise;
+
+    const data = { tool: "add-page-numbers", pages: "11-50" };
+    expect(await events()).toEqual([
+      ["add-page-numbers-started", data],
+      ["add-page-numbers-completed", data],
+      ["add-page-numbers-downloaded", data],
+    ]);
+    expect(guard.leaks(["secret-report", "secret-words"])).toEqual([]);
+  });
+
   test("annotate reports the page bucket and the types used, never what was added", async ({ page, baseURL }) => {
     const guard = guardNetwork(page, new URL(baseURL!).origin);
     const events = await recordAnalytics(page);

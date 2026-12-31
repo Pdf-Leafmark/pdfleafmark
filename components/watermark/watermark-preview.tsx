@@ -1,9 +1,9 @@
 "use client";
 
 import { useId, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { ChevronLeft, ChevronRight, FileWarning } from "lucide-react";
+import { FileWarning } from "lucide-react";
+import { PageBar } from "@/components/tool/page-bar";
 import type { PageState } from "@/components/tool/use-page-previews";
-import { Button } from "@/components/ui/button";
 import { clampFraction, placeStamps, type WatermarkPlacement } from "@/lib/pdf/watermark-layout";
 import { cn } from "@/lib/utils";
 import type { ShownPicture } from "./use-mark-pictures";
@@ -97,24 +97,7 @@ export function WatermarkPreview(props: WatermarkPreviewProps) {
       <p id={helpId} className="sr-only">
         {movable ? "Use the arrow keys to move the watermark. Hold Shift for bigger steps." : ""}
       </p>
-      <div className="mt-2 flex items-center justify-center gap-3 md:mt-4">
-        <Button variant="outline" size="icon" aria-label="Previous page" onClick={() => onPage(index - 1)} disabled={index === 0}>
-          <ChevronLeft aria-hidden="true" />
-        </Button>
-        <p className="text-sm tabular-nums" role="status">
-          Page {index + 1} of {pageCount}
-          {!marked && <span className="block text-muted-foreground">Not marked</span>}
-        </p>
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label="Next page"
-          onClick={() => onPage(index + 1)}
-          disabled={index === pageCount - 1}
-        >
-          <ChevronRight aria-hidden="true" />
-        </Button>
-      </div>
+      <PageBar index={index} pageCount={pageCount} onPage={onPage} note={marked ? null : "Not marked"} />
     </div>
   );
 }
