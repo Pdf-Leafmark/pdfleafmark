@@ -233,6 +233,28 @@ test.describe("analytics", () => {
     expect(guard.leaks(["secret-report", "secret-words"])).toEqual([]);
   });
 
+  test("PDF to images reports the page bucket only, never the format or the settings", async ({ page, baseURL }) => {
+    const guard = guardNetwork(page, new URL(baseURL!).origin);
+    const events = await recordAnalytics(page);
+
+    await page.goto("/pdf-to-images/");
+    await page.locator('input[type="file"]').setInputFiles(pdfFile("secret-report.pdf", 12));
+    await page.getByRole("textbox", { name: "Pages" }).fill("2");
+    await page.getByRole("radio", { name: "Screen" }).check();
+    await page.getByRole("button", { name: "Convert to PNG" }).click();
+    const downloadPromise = page.waitForEvent("download");
+    await page.getByRole("link", { name: "Download secret-report-page-02.png" }).click();
+    await downloadPromise;
+
+    const data = { tool: "pdf-to-images", pages: "11-50" };
+    expect(await events()).toEqual([
+      ["pdf-to-images-started", data],
+      ["pdf-to-images-completed", data],
+      ["pdf-to-images-downloaded", data],
+    ]);
+    expect(guard.leaks(["secret-report"])).toEqual([]);
+  });
+
   test("annotate reports the page bucket and the types used, never what was added", async ({ page, baseURL }) => {
     const guard = guardNetwork(page, new URL(baseURL!).origin);
     const events = await recordAnalytics(page);

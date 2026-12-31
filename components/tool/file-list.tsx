@@ -253,6 +253,7 @@ const FAILURE_TEXT = {
   certificate: "Protected with a certificate, so it can't be opened here",
   invalid: "This file can't be read. It may be damaged.",
   timeout: "Preview took too long",
+  memory: "Too large to preview",
 } as const;
 
 export function FileDetails({ file, thumbnail }: { file: File; thumbnail: ThumbnailState }) {
