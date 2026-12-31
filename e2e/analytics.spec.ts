@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { makeForm, photoPdf, protectPdf } from "../lib/pdf/test-fixtures";
+import { makeForm, makePng, photoPdf, protectPdf } from "../lib/pdf/test-fixtures";
 import { makePdf, pdfFile, scanFile, stubClipboard, textPdfFile } from "./fixtures";
 import { ANALYTICS_ORIGIN, guardNetwork } from "./network-guard";
 import { ROUTES } from "./routes";
@@ -253,6 +253,31 @@ test.describe("analytics", () => {
       ["pdf-to-images-downloaded", data],
     ]);
     expect(guard.leaks(["secret-report"])).toEqual([]);
+  });
+
+  test("images to PDF reports the image bucket, and HEIC photos that can't be opened", async ({ page, baseURL }) => {
+    const guard = guardNetwork(page, new URL(baseURL!).origin);
+    const events = await recordAnalytics(page);
+    const image = (name: string) => ({ name, mimeType: "image/png", buffer: Buffer.from(makePng({ width: 40, height: 30 })) });
+    const heic = { name: "secret.heic", mimeType: "image/heic", buffer: Buffer.from("\0\0\0\x18ftypheic\0\0\0\0mif1heic", "latin1") };
+
+    await page.goto("/images-to-pdf/");
+    await page.locator('input[type="file"]').setInputFiles([image("secret-1.png"), image("secret-2.png"), image("secret-3.png"), heic]);
+    await expect(page.getByRole("button", { name: "Create PDF" })).toBeEnabled();
+    await page.getByRole("combobox", { name: "Page size" }).selectOption("legal");
+    await page.getByRole("button", { name: "Create PDF" }).click();
+    const downloadPromise = page.waitForEvent("download");
+    await page.getByRole("link", { name: "Download images.pdf" }).click();
+    await downloadPromise;
+
+    const data = { tool: "images-to-pdf", files: "3-5" };
+    expect(await events()).toEqual([
+      ["images-to-pdf-failed", { tool: "images-to-pdf", files: "1", reason: "heic-unsupported" }],
+      ["images-to-pdf-started", data],
+      ["images-to-pdf-completed", data],
+      ["images-to-pdf-downloaded", data],
+    ]);
+    expect(guard.leaks(["secret"])).toEqual([]);
   });
 
   test("annotate reports the page bucket and the types used, never what was added", async ({ page, baseURL }) => {

@@ -22,6 +22,7 @@ export const TRACKED_TOOLS = [
   "extract-text",
   "ocr-pdf",
   "pdf-to-images",
+  "images-to-pdf",
   "remove-pdf-password",
   "compress-pdf",
 ] as const;
@@ -51,6 +52,8 @@ export const FAILURE_REASONS = [
   "no-fields",
   // The typed password did not open the PDF. Only that it happened, never the password.
   "wrong-password",
+  // Images to PDF only: the browser can't open HEIC photos. Sent when they are added, before any run.
+  "heic-unsupported",
   // Compress only: no file could be made smaller. Never how large the files are.
   "no-gain",
   "unknown",
@@ -121,7 +124,7 @@ export function failureReason(reason: string): FailureReason {
 }
 
 export interface ToolEventCounts {
-  /** Number of files: the input files for merge and compress, the output files for split. Not sent by the tools that take one file. */
+  /** Number of files: the input files for merge, compress and images-to-pdf, the output files for split. Not sent by the tools that take one file. */
   files?: number;
   /** Number of pages: in the result for merge and organize, in the source PDF for split, rotate, watermark, page numbers, annotate, extract-text, ocr and pdf-to-images. Remove-password sends it only once the file is unlocked. */
   pages?: number;

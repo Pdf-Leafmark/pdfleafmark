@@ -116,7 +116,7 @@ export const TOOLS: readonly Tool[] = [
     name: "Images to PDF",
     description: "Turn photos and scans into a single PDF.",
     group: "Convert / Extract",
-    available: false,
+    available: true,
   },
 ];
 

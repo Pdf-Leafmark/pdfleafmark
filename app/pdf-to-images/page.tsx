@@ -59,7 +59,7 @@ export default function PdfToImagesPage() {
       promise="Save PDF pages as PNG or JPG pictures. Your file never leaves your browser."
       steps={STEPS}
       faqs={FAQS}
-      related={["extract-text", "split-pdf", "compress-pdf"]}
+      related={["images-to-pdf", "extract-text", "split-pdf"]}
       howToHeading="How to convert a PDF to images"
       faqHeading="Frequently asked questions about converting PDF to images"
     >

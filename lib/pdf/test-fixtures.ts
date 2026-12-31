@@ -3,7 +3,7 @@
  * Test-only: never import this from app code.
  */
 import path from "node:path";
-import { deflateSync } from "node:zlib";
+import { crc32, deflateSync } from "node:zlib";
 import createQpdf from "@neslinesli93/qpdf-wasm";
 import {
   PDFDocument,
@@ -276,4 +276,53 @@ export async function photoPdf({ pages = 1, width = 1240, height = 1754 }: Photo
   const { code, lines } = run(["--optimize-images", "--jpeg-quality=95", "/raw.pdf", "/photo.pdf"]);
   if (code !== 0) throw new Error(`qpdf could not make the fixture: ${lines.join(" ")}`);
   return files.readFile("/photo.pdf");
+}
+
+const latin = (text: string) => [...text].map((c) => c.charCodeAt(0));
+
+/** A JPEG segment: its marker, its length and its content. */
+export const jpegSegment = (marker: number, content: readonly number[]): number[] => {
+  const length = content.length + 2;
+  return [0xff, marker, length >> 8, length & 255, ...content];
+};
+
+/** EXIF details of a photo: how it is turned, and made-up text about the place. */
+export const exifSegment = (orientation: number, place = "SECRET-PLACE") =>
+  jpegSegment(0xe1, [
+    ...latin("Exif\0\0MM\0*"), 0, 0, 0, 8, 0, 1, // big-endian, one entry
+    0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, orientation, 0, 0,
+    0, 0, 0, 0, ...latin(place),
+  ]);
+
+/** Adds segments right after the start of a JPEG. */
+export const withSegments = (jpeg: Uint8Array, ...segments: readonly (readonly number[])[]): Uint8Array =>
+  Uint8Array.from([...jpeg.subarray(0, 2), ...segments.flat(), ...jpeg.subarray(2)]);
+
+export interface PngOptions {
+  width: number;
+  height: number;
+  /** 0 grey, 2 colour, 3 palette, 6 colour with transparency. */
+  kind?: 0 | 2 | 3 | 6;
+  /** More chunks, before the picture data. */
+  chunks?: readonly (readonly [name: string, content: readonly number[]])[];
+}
+
+/** A small real PNG with one colour. */
+export function makePng({ width, height, kind = 2, chunks = [] }: PngOptions): Uint8Array {
+  const channels = { 0: 1, 2: 3, 3: 1, 6: 4 }[kind];
+  const four = (n: number) => [n >>> 24, (n >> 16) & 255, (n >> 8) & 255, n & 255];
+  const chunk = ([title, content]: readonly [string, readonly number[]]) => {
+    const body = [...latin(title), ...content];
+    return [...four(content.length), ...body, ...four(crc32(Uint8Array.from(body)))];
+  };
+  const rows = new Uint8Array((width * channels + 1) * height).fill(kind === 3 ? 0 : 120);
+  for (let y = 0; y < height; y++) rows[y * (width * channels + 1)] = 0;
+  const all = [
+    ["IHDR", [...four(width), ...four(height), 8, kind, 0, 0, 0]] as const,
+    ...(kind === 3 ? [["PLTE", [200, 30, 30, 0, 0, 0]] as const] : []),
+    ...chunks,
+    ["IDAT", [...deflateSync(rows)]] as const,
+    ["IEND", []] as const,
+  ];
+  return Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...all.flatMap(chunk)]);
 }
