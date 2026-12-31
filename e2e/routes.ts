@@ -8,6 +8,7 @@ export const ROUTES = [
   { path: "/organize-pdf/", h1: "Organize PDF pages" },
   { path: "/rotate-pdf/", h1: "Rotate PDF pages" },
   { path: "/watermark-pdf/", h1: "Add a watermark to a PDF" },
+  { path: "/add-page-numbers/", h1: "Add page numbers to a PDF" },
   { path: "/annotate-pdf/", h1: "Annotate a PDF" },
   { path: "/fill-pdf-form/", h1: "Fill in a PDF form" },
   { path: "/remove-pdf-password/", h1: "Remove a password from a PDF" },

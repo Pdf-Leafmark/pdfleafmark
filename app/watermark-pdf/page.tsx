@@ -59,7 +59,7 @@ export default function WatermarkPdfPage() {
       promise="Stamp text or a logo on your pages. Your file never leaves your browser."
       steps={STEPS}
       faqs={FAQS}
-      related={["rotate-pdf", "organize-pdf", "merge-pdf"]}
+      related={["add-page-numbers", "organize-pdf", "merge-pdf"]}
       howToHeading="How to add a watermark to a PDF"
       faqHeading="Frequently asked questions about PDF watermarks"
     >

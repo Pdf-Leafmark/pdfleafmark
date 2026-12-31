@@ -2,13 +2,10 @@
 
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { RotateCcwSquare, RotateCwSquare } from "lucide-react";
-import { DropZone } from "@/components/tool/drop-zone";
-import { FileCard } from "@/components/tool/file-card";
-import { editProblem } from "@/components/tool/open-problem";
 import { PageRangeField } from "@/components/tool/page-range-field";
 import { RadioPills } from "@/components/tool/radio-pills";
-import { SavePanel, useSaveRun } from "@/components/tool/save-run";
-import { ErrorMessage } from "@/components/tool/status-panels";
+import { useSaveRun } from "@/components/tool/save-run";
+import { SinglePdfTool } from "@/components/tool/single-pdf-tool";
 import { usePagePreviews } from "@/components/tool/use-page-previews";
 import { Button } from "@/components/ui/button";
 import { MAX_ROTATE_BYTES, pickOnePdf } from "@/lib/files";
@@ -145,15 +142,6 @@ export function RotateTool() {
   }
 
   function editor() {
-    const problem = editProblem(doc, file);
-    if (problem) return <ErrorMessage>{problem}</ErrorMessage>;
-    if (doc.status === "loading") {
-      return (
-        <p className="text-sm text-muted-foreground" role="status">
-          Opening the PDF…
-        </p>
-      );
-    }
     return (
       <>
         <RadioPills
@@ -197,25 +185,9 @@ export function RotateTool() {
     );
   }
 
-  function content() {
-    if (save.phase.kind !== "editing") return <SavePanel save={save} onStartOver={startOver} />;
-    if (!file) return <DropZone onFiles={selectFile} buttonLabel="Select a PDF file" multiple={false} />;
-    return (
-      <>
-        <FileCard file={file} pages={doc.status === "ready" && pagesText(pageCount)} onChooseOther={startOver} />
-        {editor()}
-      </>
-    );
-  }
-
   return (
-    <div className="flex flex-col gap-4">
-      {error && <ErrorMessage onDismiss={() => setError(null)}>{error}</ErrorMessage>}
-      {content()}
-      {/* Screen-reader announcements for turns, progress and results. */}
-      <p aria-live="polite" className="sr-only">
-        {announcement}
-      </p>
-    </div>
+    <SinglePdfTool {...{ file, doc, save, error, setError, announcement }} onFiles={selectFile} onStartOver={startOver}>
+      {editor}
+    </SinglePdfTool>
   );
 }

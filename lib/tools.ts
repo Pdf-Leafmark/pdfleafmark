@@ -74,7 +74,7 @@ export const TOOLS: readonly Tool[] = [
     name: "Add page numbers",
     description: "Number your pages and choose where the numbers go.",
     group: "Edit",
-    available: false,
+    available: true,
   },
   {
     slug: "annotate-pdf",

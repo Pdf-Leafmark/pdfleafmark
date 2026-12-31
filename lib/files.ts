@@ -92,6 +92,9 @@ export const MAX_COMPRESS_BYTES = 300 * 1024 * 1024;
 /** Largest file the watermark tool accepts. The worker holds the input, pdf-lib's object model and the output at once; same budget as rotate. */
 export const MAX_WATERMARK_BYTES = 300 * 1024 * 1024;
 
+/** Largest file the page number tool accepts. The worker holds the input, pdf-lib's object model and the output at once; same budget as watermark. */
+export const MAX_PAGE_NUMBERS_BYTES = 300 * 1024 * 1024;
+
 /** Largest file the annotate tool accepts. The worker holds the input, pdf-lib's object model and the output at once; same budget as watermark. */
 export const MAX_ANNOTATE_BYTES = 300 * 1024 * 1024;
 
