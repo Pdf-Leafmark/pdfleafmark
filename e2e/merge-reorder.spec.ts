@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { pdfFile as pdf } from "./fixtures";
+import { pdfFile as pdf, pickUpWithKeyboard } from "./fixtures";
 
 async function addFiles(page: Page) {
   await page.goto("/merge-pdf/");
@@ -36,9 +36,7 @@ test.describe("merge: reordering files", () => {
   test("keyboard drag with the handle", async ({ page }) => {
     await addFiles(page);
     const handle = page.getByRole("button", { name: "Drag to reorder a.pdf" });
-    await handle.focus();
-    await page.keyboard.press("Space");
-    await expect(handle).toHaveAttribute("aria-pressed", "true");
+    await pickUpWithKeyboard(handle);
     await page.keyboard.press("ArrowDown");
     await expect(dragStatus(page)).toHaveText("a.pdf is over position 2 of 3.");
     await page.keyboard.press("ArrowDown");

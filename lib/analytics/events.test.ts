@@ -134,6 +134,18 @@ describe("toolEvent", () => {
     });
   });
 
+  it("builds images-to-pdf events with the image count, and unsupported HEIC photos as a category", () => {
+    expect(toolEvent("images-to-pdf", "completed", { files: 7 })).toEqual({
+      name: "images-to-pdf-completed",
+      data: { tool: "images-to-pdf", files: "6-10" },
+    });
+    expect(toolEvent("images-to-pdf", "failed", { files: 1, reason: "heic-unsupported" }).data).toEqual({
+      tool: "images-to-pdf",
+      files: "1",
+      reason: "heic-unsupported",
+    });
+  });
+
   it("includes only the counts it is given", () => {
     expect(toolEvent("merge-pdf", "started", { files: 2 }).data).toEqual({ tool: "merge-pdf", files: "2" });
     expect(toolEvent("merge-pdf", "cancelled").data).toEqual({ tool: "merge-pdf" });

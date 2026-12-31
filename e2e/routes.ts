@@ -16,4 +16,5 @@ export const ROUTES = [
   { path: "/extract-text/", h1: "Extract text from a PDF" },
   { path: "/ocr-pdf/", h1: "Make a scanned PDF searchable" },
   { path: "/pdf-to-images/", h1: "Convert PDF to images" },
+  { path: "/images-to-pdf/", h1: "Convert images to PDF" },
 ] as const;

@@ -10,6 +10,12 @@ interface DropZoneProps {
   /** Text on the main button, e.g. "Select PDF files". */
   buttonLabel: string;
   multiple?: boolean;
+  /** File types the picker offers. */
+  accept?: string;
+  /** What can be dropped when it is not PDFs, in the plural, e.g. "images". */
+  kind?: string;
+  /** A second line under the hint. */
+  note?: string;
   /** Compact version shown above a list of files that were already added. */
   compact?: boolean;
 }
@@ -18,7 +24,7 @@ interface DropZoneProps {
  * Large drop target backed by a real <input type="file">, so it works with mouse, touch,
  * keyboard and screen readers. Files are only read in the browser.
  */
-export function DropZone({ onFiles, buttonLabel, multiple = true, compact = false }: DropZoneProps) {
+export function DropZone({ onFiles, buttonLabel, multiple = true, accept = "application/pdf,.pdf", kind, note, compact = false }: DropZoneProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const hintId = useId();
   const [dragging, setDragging] = useState(false);
@@ -44,12 +50,12 @@ export function DropZone({ onFiles, buttonLabel, multiple = true, compact = fals
           dragging && "border-primary bg-primary/5",
         )}
       >
-        <p className="text-sm text-muted-foreground">Drop more PDFs here, or</p>
+        <p className="text-sm text-muted-foreground">Drop more {kind ?? "PDFs"} here, or</p>
         <Button variant="outline" onClick={() => inputRef.current?.click()}>
           <FilePlus2 aria-hidden="true" />
-          Add more files
+          {buttonLabel}
         </Button>
-        <HiddenInput inputRef={inputRef} multiple={multiple} onFiles={onFiles} />
+        <HiddenInput inputRef={inputRef} accept={accept} multiple={multiple} onFiles={onFiles} />
       </div>
     );
   }
@@ -72,19 +78,22 @@ export function DropZone({ onFiles, buttonLabel, multiple = true, compact = fals
         {buttonLabel}
       </Button>
       <p id={hintId} className="text-sm text-muted-foreground">
-        {multiple ? "or drop PDF files here" : "or drop a PDF file here"}
+        {multiple ? `or drop ${kind ?? "PDF files"} here` : "or drop a PDF file here"}
       </p>
-      <HiddenInput inputRef={inputRef} multiple={multiple} onFiles={onFiles} />
+      {note && <p className="-mt-2 max-w-md text-sm text-muted-foreground">{note}</p>}
+      <HiddenInput inputRef={inputRef} accept={accept} multiple={multiple} onFiles={onFiles} />
     </div>
   );
 }
 
 function HiddenInput({
   inputRef,
+  accept,
   multiple,
   onFiles,
 }: {
   inputRef: React.RefObject<HTMLInputElement | null>;
+  accept: string;
   multiple: boolean;
   onFiles: (files: File[]) => void;
 }) {
@@ -92,7 +101,7 @@ function HiddenInput({
     <input
       ref={inputRef}
       type="file"
-      accept="application/pdf,.pdf"
+      accept={accept}
       multiple={multiple}
       // Visible buttons open this input, so keep it out of the tab order.
       tabIndex={-1}
