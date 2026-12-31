@@ -63,6 +63,13 @@ export function openErrorMessage(reason: ThumbnailFailure, file: File | null): R
   }
 }
 
+/** What stops a tool that copies from PDFs, without changing them, from using the opened file, or null if nothing does. */
+export function copyProblem(doc: DocumentState, file: File | null): ReactNode {
+  if (doc.status === "error") return openErrorMessage(doc.reason, file);
+  if (doc.status === "ready" && !doc.canCopy) return <ProtectedMessage protection="restrictions" file={file} />;
+  return null;
+}
+
 /**
  * What stops a tool that changes PDFs from using the opened file, or null if nothing does.
  * pdf-lib cannot change an encrypted file, even one that opens without a password.

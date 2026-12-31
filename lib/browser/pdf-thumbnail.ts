@@ -2,7 +2,7 @@
  * Renders small previews of PDF pages, in the browser only: the first page of a file
  * (`renderThumbnail`, used by merge) or any page of an opened file (`openPreview`, used by split).
  * `openPreview` can also read a page's text (used by extract-text and ocr) and where it is (annotate),
- * and make a sharp picture of a page to run OCR on.
+ * make a sharp picture of a page to run OCR on, and draw a page at any size (pdf-to-images).
  *
  * Import this module with `await import(...)` so pdf.js is loaded only when a file is
  * selected, never in the initial page bundle (AGENTS.md > Performance).
@@ -49,7 +49,9 @@ export type ThumbnailFailure =
   /** Protected with a certificate or an unknown method, so no password can open it. */
   | "certificate"
   | "invalid"
-  | "timeout";
+  | "timeout"
+  /** The browser could not make a picture this large. */
+  | "memory";
 
 export class ThumbnailError extends Error {
   constructor(readonly reason: ThumbnailFailure) {
@@ -109,6 +111,17 @@ export interface PagePicture {
   height: number;
 }
 
+/** How to draw a page that is saved as an image. */
+export interface PageDrawing {
+  /** Pixels for each point of the page. */
+  scale: number;
+  /** Size of the canvas in pixels. */
+  width: number;
+  height: number;
+  /** Leaves out the white paper. */
+  transparent: boolean;
+}
+
 /** An opened PDF whose pages can be rendered one by one. Call `destroy` when done with it. */
 export interface PdfPreview {
   pageCount: number;
@@ -129,6 +142,11 @@ export interface PdfPreview {
   renderPage: (index: number, width: number, hidden?: readonly string[]) => Promise<PagePreview>;
   /** Renders a page (0-based) for OCR. Also works while the tab is in the background. Rejects with a ThumbnailError. */
   renderForReading: (index: number) => Promise<PagePicture>;
+  /**
+   * Draws a page (0-based) as it looks on screen. Also works while the tab is in the background. The caller
+   * must free the canvas with `freeCanvas`. Rejects with a ThumbnailError.
+   */
+  drawPage: (index: number, drawing: PageDrawing) => Promise<HTMLCanvasElement>;
   destroy: () => void;
 }
 
@@ -170,6 +188,7 @@ export async function openPreview(
     pageSizes: () => limited(readPageSizes(pdf)),
     renderPage: (index, width, hidden) => limited(renderPage(pdf, index, width, hidden)),
     renderForReading: (index) => limited(renderForReading(pdf, index)),
+    drawPage: (index, drawing) => limited(drawPage(pdf, index, drawing)),
     destroy,
   };
 }
@@ -293,6 +312,74 @@ async function renderForReading(pdf: PDFDocumentProxy, index: number): Promise<P
   return toPng(page, scale, { annotationMode: AnnotationMode.ENABLE, intent: "print" });
 }
 
+async function drawPage(
+  pdf: PDFDocumentProxy,
+  index: number,
+  { scale, width, height, transparent }: PageDrawing,
+): Promise<HTMLCanvasElement> {
+  const page = await pdf.getPage(index + 1);
+  await printWhatIsShown(pdf, page);
+  const { canvas, context } = newCanvas(width, height);
+  try {
+    await page.render({
+      // With its own `canvas` option, pdf.js always makes an opaque picture.
+      canvas: null,
+      canvasContext: context,
+      viewport: page.getViewport({ scale }),
+      background: transparent ? "rgba(0,0,0,0)" : "#ffffff",
+      // As in renderForReading: only printing goes on in background tabs.
+      intent: "print",
+      annotationMode: AnnotationMode.ENABLE_STORAGE,
+      optionalContentConfigPromise: shownLayers(pdf),
+    }).promise;
+  } catch (error) {
+    freeCanvas(canvas);
+    throw error;
+  }
+  page.cleanup();
+  return canvas;
+}
+
+/** The "print" flag of an annotation (PDF 32000-1, table 165). */
+const PRINT_FLAG = 4;
+
+/** Some annotations are only for the screen and some only for paper. Makes printing use the ones for the screen. */
+async function printWhatIsShown(pdf: PDFDocumentProxy, page: PDFPageProxy) {
+  const all = await page.getAnnotations({ intent: "any" });
+  if (all.length === 0) return;
+  const shown = new Set((await page.getAnnotations({ intent: "display" })).map(({ id }) => id));
+  for (const { id, annotationFlags } of all) {
+    const prints = (annotationFlags & PRINT_FLAG) !== 0;
+    if (prints !== shown.has(id)) pdf.annotationStorage.setValue(id, { noPrint: prints });
+  }
+}
+
+/** Layers can also be only for the screen or only for paper. Makes printing use the ones for the screen. */
+async function shownLayers(pdf: PDFDocumentProxy) {
+  const [layers, onScreen] = await Promise.all([
+    pdf.getOptionalContentConfig({ intent: "print" }),
+    pdf.getOptionalContentConfig({ intent: "display" }),
+  ]);
+  for (const [id, { visible }] of onScreen) layers.setVisibility(id, visible, false);
+  return layers;
+}
+
+/** A canvas to draw on. Throws a ThumbnailError if the browser refuses one this large. */
+export function newCanvas(width: number, height: number) {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d");
+  if (!context) throw new ThumbnailError("memory");
+  return { canvas, context };
+}
+
+/** Gives a canvas's memory back right away (matters on iOS Safari). */
+export function freeCanvas(canvas: HTMLCanvasElement) {
+  canvas.width = 0;
+  canvas.height = 0;
+}
+
 async function toPng(
   page: PDFPageProxy,
   scale: number,
@@ -310,9 +397,7 @@ async function toPng(
   const picture = await new Promise<Blob>((resolve, reject) =>
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("toBlob failed"))), "image/png"),
   );
-  // Release the canvas memory right away (matters on iOS Safari).
-  canvas.width = 0;
-  canvas.height = 0;
+  freeCanvas(canvas);
   // Frees the page's parsed resources; matters when a long document is previewed page by page.
   page.cleanup();
 

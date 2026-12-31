@@ -120,6 +120,9 @@ export const MAX_EXTRACT_BYTES = 300 * 1024 * 1024;
 /** Largest file the OCR tool accepts. Pages are read one at a time, but the worker that adds the text holds the input, pdf-lib's object model and the output at once; same budget as rotate. */
 export const MAX_OCR_BYTES = 300 * 1024 * 1024;
 
+/** Largest file the images tool accepts. pdf.js holds the whole input in memory and pages are drawn one at a time; same budget as extract. */
+export const MAX_IMAGES_BYTES = 300 * 1024 * 1024;
+
 /**
  * Splits newly selected files into those that fit under `limit` together with `usedBytes`
  * already selected, and those that do not. Files are taken in order; once one does not fit,

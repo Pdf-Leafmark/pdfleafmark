@@ -11,18 +11,23 @@ import type { DocumentState } from "./use-page-previews";
 interface SinglePdfToolProps {
   file: File | null;
   doc: DocumentState;
-  save: ReturnType<typeof useSaveRun>;
+  /** The run of a tool that saves one PDF. */
+  save?: ReturnType<typeof useSaveRun>;
+  /** Shown in place of the file and the controls, for tools with their own progress and results. */
+  step?: ReactNode;
+  /** What stops the tool from using the opened file, or null. */
+  findProblem?: typeof editProblem;
   error: ReactNode;
   setError: (error: ReactNode) => void;
   /** Read out by screen readers: opened files, changes, progress and results. */
   announcement: string;
   onFiles: (files: File[]) => void;
   onStartOver: () => void;
-  /** The tool's own controls. Only called once the PDF is open and can be changed. */
+  /** The tool's own controls. Only called once the PDF is open and can be used. */
   children: () => ReactNode;
 }
 
-/** The frame of a tool that changes one PDF: choose a file, edit it, save it, download it. */
+/** The frame of a tool that takes one PDF: choose a file, set things up, run, download. */
 export function SinglePdfTool(props: SinglePdfToolProps) {
   const { error, setError, announcement } = props;
   return (
@@ -36,10 +41,11 @@ export function SinglePdfTool(props: SinglePdfToolProps) {
   );
 }
 
-function CurrentStep({ file, doc, save, onFiles, onStartOver, children }: SinglePdfToolProps) {
-  if (save.phase.kind !== "editing") return <SavePanel save={save} onStartOver={onStartOver} />;
+function CurrentStep({ file, doc, save, step, findProblem = editProblem, onFiles, onStartOver, children }: SinglePdfToolProps) {
+  if (step) return step;
+  if (save && save.phase.kind !== "editing") return <SavePanel save={save} onStartOver={onStartOver} />;
   if (!file) return <DropZone onFiles={onFiles} buttonLabel="Select a PDF file" multiple={false} />;
-  const problem = editProblem(doc, file);
+  const problem = findProblem(doc, file);
   const pages = doc.status === "ready" && `${doc.pageCount} ${doc.pageCount === 1 ? "page" : "pages"}`;
   return (
     <>

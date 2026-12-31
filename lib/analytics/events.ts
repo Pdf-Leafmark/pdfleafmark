@@ -21,6 +21,7 @@ export const TRACKED_TOOLS = [
   "fill-pdf-form",
   "extract-text",
   "ocr-pdf",
+  "pdf-to-images",
   "remove-pdf-password",
   "compress-pdf",
 ] as const;
@@ -122,7 +123,7 @@ export function failureReason(reason: string): FailureReason {
 export interface ToolEventCounts {
   /** Number of files: the input files for merge and compress, the output files for split. Not sent by the tools that take one file. */
   files?: number;
-  /** Number of pages: in the result for merge and organize, in the source PDF for split, rotate, watermark, page numbers, annotate, extract-text and ocr. Remove-password sends it only once the file is unlocked. */
+  /** Number of pages: in the result for merge and organize, in the source PDF for split, rotate, watermark, page numbers, annotate, extract-text, ocr and pdf-to-images. Remove-password sends it only once the file is unlocked. */
   pages?: number;
   /** Watermark only: whether it is text or an image. */
   mark?: MarkKind;

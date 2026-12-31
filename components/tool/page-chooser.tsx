@@ -76,9 +76,22 @@ interface PageChooserProps {
   action?: ReactNode;
   /** Shown between the text field and the previews. */
   children?: ReactNode;
+  /** Changes the columns of the previews. */
+  gridClassName?: string;
+  /** Changes how the previews look. */
+  pictureClassName?: string;
 }
 
-export function PageChooser({ choice, pageCount, pages, onVisible, action, children }: PageChooserProps) {
+export function PageChooser({
+  choice,
+  pageCount,
+  pages,
+  onVisible,
+  action,
+  children,
+  gridClassName,
+  pictureClassName,
+}: PageChooserProps) {
   const inputId = useId();
   const helpId = useId();
   const { text, error } = choice;
@@ -124,6 +137,8 @@ export function PageChooser({ choice, pageCount, pages, onVisible, action, child
         onVisible={onVisible}
         selected={choice.selection}
         onToggle={choice.toggle}
+        className={gridClassName}
+        pictureClassName={pictureClassName}
       />
     </>
   );

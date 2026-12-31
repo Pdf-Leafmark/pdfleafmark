@@ -14,20 +14,24 @@ interface PageGridProps {
   selected: ReadonlySet<number>;
   /** Toggles a page. Without it the grid only shows the pages. */
   onToggle?: (index: number) => void;
+  /** Changes the columns. */
+  className?: string;
+  /** Changes how the pages look, e.g. to grey. */
+  pictureClassName?: string;
 }
 
 /**
  * Previews of every page. Pages render lazily as they scroll into view. When `onToggle` is
  * given, each page is a toggle button (click, tap, or Space/Enter on the keyboard).
  */
-export function PageGrid({ pageCount, pages, onVisible, selected, onToggle }: PageGridProps) {
+export function PageGrid({ pageCount, pages, onVisible, selected, onToggle, className, pictureClassName }: PageGridProps) {
   const listRef = useVisiblePages(pageCount, onVisible);
 
   return (
-    <ol ref={listRef} aria-label="Page previews" className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6">
+    <ol ref={listRef} aria-label="Page previews" className={cn("grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6", className)}>
       {Array.from({ length: pageCount }, (_, index) => {
         const isSelected = selected.has(index);
-        const preview = <PagePreview state={pages[index]} label={onToggle ? "" : `Page ${index + 1}`} />;
+        const preview = <PagePreview state={pages[index]} label={onToggle ? "" : `Page ${index + 1}`} className={pictureClassName} />;
         return (
           <li key={index} data-page-index={index}>
             {onToggle ? (
@@ -77,9 +81,14 @@ export function PageGrid({ pageCount, pages, onVisible, selected, onToggle }: Pa
  * Presses go through it to the button around it: browsers drop a click when the pressed element
  * is replaced before the release, which happens when the preview arrives at that moment.
  */
-function PagePreview({ state, label }: { state: PageState | undefined; label: string }) {
+function PagePreview({ state, label, className }: { state: PageState | undefined; label: string; className?: string }) {
   return (
-    <div className="pointer-events-none flex aspect-[3/4] w-full items-center justify-center overflow-hidden rounded border bg-muted">
+    <div
+      className={cn(
+        "pointer-events-none flex aspect-[3/4] w-full items-center justify-center overflow-hidden rounded border bg-muted",
+        className,
+      )}
+    >
       {state?.status === "ready" ? (
         // A plain <img>: the source is a local blob: URL, which next/image cannot optimise anyway.
         // eslint-disable-next-line @next/next/no-img-element
