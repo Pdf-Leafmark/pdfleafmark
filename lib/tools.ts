@@ -109,7 +109,7 @@ export const TOOLS: readonly Tool[] = [
     name: "PDF to images",
     description: "Save each page as a PNG or JPG image.",
     group: "Convert / Extract",
-    available: false,
+    available: true,
   },
   {
     slug: "images-to-pdf",

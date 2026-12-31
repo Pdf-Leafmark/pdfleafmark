@@ -4,7 +4,7 @@
 
 PDF Leafmark lets you merge, split, and work with PDF files without uploading them anywhere. There is no backend: everything happens on your device, using JavaScript and WebAssembly in your browser. The source code is open so that anyone can check this claim.
 
-> **Status:** early development. Merge, split, organize pages (reorder, rotate, remove), rotate, remove passwords, watermark, add page numbers, annotate, fill forms, extract text, and OCR are available; other tools are planned (see [Roadmap](#roadmap)).
+> **Status:** early development. Merge, split, organize pages (reorder, rotate, remove), rotate, remove passwords, watermark, add page numbers, annotate, fill forms, extract text, OCR, and PDF to images are available; other tools are planned (see [Roadmap](#roadmap)).
 
 ## Why this exists
 
@@ -43,6 +43,7 @@ Planned tools (checked items are implemented):
 - [x] Fill in forms, with signatures and an answers file to use again
 - [x] Compress: levels, own settings or a size limit
 - [x] OCR for scanned documents, in 13 languages
+- [x] Save pages as PNG or JPG images, or as one long image
 
 ## Tech stack
 
@@ -52,7 +53,7 @@ Planned tools (checked items are implemented):
 - [`pdfjs-dist`](https://mozilla.github.io/pdf.js/) (pdf.js) for rendering and text extraction
 - [qpdf](https://github.com/qpdf/qpdf), compiled to WebAssembly by [`@neslinesli93/qpdf-wasm`](https://github.com/neslinesli93/qpdf-wasm), for opening protected PDFs and compressing
 - [`tesseract.js`](https://github.com/naptha/tesseract.js) (Tesseract compiled to WebAssembly) for OCR, with one self-hosted model per language
-- [`fflate`](https://github.com/101arrowz/fflate) for building ZIP files of split PDFs
+- [`fflate`](https://github.com/101arrowz/fflate) for building ZIP files of split PDFs and page images
 - [Vitest](https://vitest.dev/) for unit tests and [Playwright](https://playwright.dev/) for end-to-end tests
 - [Cloudflare Pages](https://pages.cloudflare.com/) for hosting static files
 - [pnpm](https://pnpm.io/) as the package manager
@@ -163,6 +164,7 @@ AI coding agents should read [AGENTS.md](AGENTS.md) (and [CLAUDE.md](CLAUDE.md) 
 3. Watermark (done), page numbers (done), annotate (done), and form fill (done)
 4. Compress (done)
 5. OCR (done)
+6. PDF to images (done)
 
 ## License
 

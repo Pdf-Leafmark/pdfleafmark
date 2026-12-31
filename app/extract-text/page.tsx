@@ -50,7 +50,7 @@ export default function ExtractTextPage() {
       promise="Copy or save the words in your PDF. Your file never leaves your browser."
       steps={STEPS}
       faqs={FAQS}
-      related={["ocr-pdf", "split-pdf", "organize-pdf"]}
+      related={["ocr-pdf", "pdf-to-images", "split-pdf"]}
       howToHeading="How to extract text from a PDF"
       faqHeading="Frequently asked questions about extracting text"
     >

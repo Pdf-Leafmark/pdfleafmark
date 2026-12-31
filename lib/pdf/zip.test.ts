@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { unzipSync } from "fflate";
-import { zipFiles } from "./zip";
+import { zipFiles, zipInSteps } from "./zip";
 import { makeNumberedPdf } from "./test-fixtures";
 
 describe("zipFiles", () => {
@@ -37,5 +37,29 @@ describe("zipFiles", () => {
     expect(() => zipFiles([{ name: "", bytes }])).toThrow("Invalid");
     expect(() => zipFiles([{ name: "dir/a.pdf", bytes }])).toThrow("Invalid");
     expect(() => zipFiles([{ name: "..\\a.pdf", bytes }])).toThrow("Invalid");
+  });
+});
+
+describe("zipInSteps", () => {
+  const pack = (entries: { name: string; bytes: Uint8Array }[]) => {
+    const pieces: Uint8Array[] = [];
+    const zip = zipInSteps((piece) => pieces.push(piece.slice()));
+    entries.forEach(zip.add);
+    zip.finish();
+    return new Uint8Array(Buffer.concat(pieces));
+  };
+
+  it("packs files that unzip to the same bytes and names", () => {
+    const large = new Uint8Array(200_000).map((_, i) => (i * 7919) % 251);
+    const files = unzipSync(pack([{ name: "r\u00e9sum\u00e9-page-1.png", bytes: large }, { name: "b.png", bytes: new Uint8Array([1, 2]) }]));
+    expect(Object.keys(files)).toEqual(["r\u00e9sum\u00e9-page-1.png", "b.png"]);
+    expect(files["r\u00e9sum\u00e9-page-1.png"]).toEqual(large);
+    expect(files["b.png"]).toEqual(new Uint8Array([1, 2]));
+  });
+
+  it("rejects duplicate and folder names", () => {
+    const bytes = new Uint8Array([1]);
+    expect(() => pack([{ name: "a.png", bytes }, { name: "a.png", bytes }])).toThrow("Duplicate");
+    expect(() => pack([{ name: "../a.png", bytes }])).toThrow("Invalid");
   });
 });
