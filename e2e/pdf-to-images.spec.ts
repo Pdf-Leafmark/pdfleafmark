@@ -148,6 +148,16 @@ test.describe("PDF to images", () => {
     await expect(page.getByText("2 pages in 1 image")).toBeVisible();
     await button(page, "Convert to PNG").click();
     await expect(page.getByRole("heading", { name: "Your image is ready" })).toBeVisible();
+    // The preview shows only the top at first. The keyboard can open all of it.
+    const preview = button(page, "Whole image preview");
+    const frameHeight = async () => (await preview.locator("..").boundingBox())!.height;
+    expect(await frameHeight()).toBeLessThanOrEqual(320);
+    await preview.focus();
+    await page.keyboard.press("Enter");
+    await expect(preview).toHaveAttribute("aria-expanded", "true");
+    expect(await frameHeight()).toBeGreaterThan(500);
+    await page.keyboard.press("Enter");
+    expect(await frameHeight()).toBeLessThanOrEqual(320);
     const { file, bytes } = await download(page, "Download report.png");
     expect(file.suggestedFilename()).toBe("report.png");
     const { size, colors } = await look(page, bytes, [[0.97, 0.075], [0.5, 0.3], [0.97, 0.575], [0.5, 0.8]]);

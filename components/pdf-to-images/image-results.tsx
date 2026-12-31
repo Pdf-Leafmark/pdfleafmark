@@ -62,15 +62,7 @@ export function ImageResults({
       </div>
       {only && (
         <>
-          {/* A long image scrolls, so it must be reachable with the keyboard. */}
-          <div
-            role="region"
-            aria-label="Image preview"
-            tabIndex={0}
-            className="max-h-80 w-48 overflow-y-auto rounded-md border focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
-          >
-            <Picture image={only} transparent={transparent} className="w-full" />
-          </div>
+          <Preview image={only} transparent={transparent} />
           <div className="flex max-w-full flex-wrap justify-center gap-2">
             <Button size="lg" asChild className="h-auto min-h-12 max-w-full whitespace-normal">
               <a href={only.url} download={only.name} onClick={onDownload}>
@@ -137,6 +129,38 @@ export function ImageResults({
           Start over
         </Button>
       </div>
+    </div>
+  );
+}
+
+/** Images taller than this, compared to their width, don't fit in the preview (w-48, max-h-80). */
+const TALL = 5 / 3;
+
+/** A tall image scrolls. It is also a button that shows all of it, so the keyboard can reach every part. */
+function Preview({ image, transparent }: { image: FinishedImage; transparent: boolean }) {
+  const [expanded, setExpanded] = useState(false);
+  const picture = <Picture image={image} transparent={transparent} className="w-full" />;
+
+  return (
+    <div
+      className={cn(
+        "w-48 overflow-y-auto rounded-md border has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50",
+        !expanded && "max-h-80",
+      )}
+    >
+      {image.height / image.width > TALL ? (
+        <button
+          type="button"
+          aria-label="Whole image preview"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+          className="block w-full cursor-pointer outline-none"
+        >
+          {picture}
+        </button>
+      ) : (
+        picture
+      )}
     </div>
   );
 }
