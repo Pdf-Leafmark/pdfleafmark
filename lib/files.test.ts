@@ -8,6 +8,9 @@ import {
   pickOnePdf,
   pickPdfs,
   imageFileError,
+  pickImages,
+  MAX_IMAGES_TO_PDF_BYTES,
+  MAX_IMAGE_COUNT,
 } from "./files";
 
 describe("looksLikePdf", () => {
@@ -110,6 +113,31 @@ describe("imageFileError", () => {
     expect(imageFileError({ name: "a.svg", type: "image/svg+xml", size: 10 })).toContain("not a PNG or JPG");
     expect(imageFileError({ name: "a.heic", type: "", size: 10 })).toContain("not a PNG or JPG");
     expect(imageFileError({ name: "a.png", type: "image/png", size: MAX_IMAGE_BYTES + 1 })).toContain("smaller image");
+  });
+});
+
+describe("pickImages", () => {
+  const image = (name: string, type = "", size = 10) => ({ name, type, size });
+
+  it("takes images by their type or name", () => {
+    const files = [image("a.JPG"), image("b.heic"), image("c", "image/webp"), image("d.bmp"), image("e.avif")];
+    expect(pickImages(files, [])).toEqual({ fits: files, error: null });
+  });
+
+  it("names other files and says which ones work", () => {
+    const { fits, error } = pickImages([image("a.png"), image("b.svg", "image/svg+xml"), image("c.pdf", "application/pdf")], []);
+    expect(fits).toEqual([image("a.png")]);
+    expect(error).toContain("b.svg, c.pdf are not images this tool can use, so they were not added.");
+    expect(pickImages([image("a.tiff", "image/tiff")], []).error).toContain("a.tiff is not an image this tool can use, so it was not added.");
+  });
+
+  it("limits the total size and the number of images", () => {
+    const big = pickImages([image("big.png", "", 20)], [{ size: MAX_IMAGES_TO_PDF_BYTES - 10 }]);
+    expect(big.fits).toEqual([]);
+    expect(big.error).toContain("big.png was not added");
+    const many = pickImages([image("a.png"), image("b.png"), image("c.png")], Array.from({ length: MAX_IMAGE_COUNT - 1 }, () => ({ size: 1 })));
+    expect(many.fits).toEqual([image("a.png")]);
+    expect(many.error).toContain("so 2 were not added");
   });
 });
 

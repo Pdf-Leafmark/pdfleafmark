@@ -114,6 +114,43 @@ export function imageFileError(file: FileLike & { size: number }): string | null
   return null;
 }
 
+/** Most bytes the images-to-pdf tool accepts in total. The worker holds the images and the output at once; same budget as merge. */
+export const MAX_IMAGES_TO_PDF_BYTES = 300 * 1024 * 1024;
+
+/** Each image has a tile with a preview, and more would make the page slow. */
+export const MAX_IMAGE_COUNT = 500;
+
+/** Images that can be put in a PDF. Browsers leave out the type of files they don't know, such as HEIC. */
+const IMAGE_TYPES = ["jpeg", "png", "webp", "gif", "bmp", "avif", "heic", "heif"].map((type) => `image/${type}`);
+const IMAGE_NAMES = /\.(jpe?g|jfif|png|webp|gif|bmp|avif|hei[cf])$/i;
+
+/** The images to add to the ones already there, and what to tell the user about the others. */
+export function pickImages<T extends FileLike & { size: number }>(
+  files: readonly T[],
+  already: readonly { size: number }[],
+): { fits: T[]; error: string | null } {
+  const isImage = ({ type, name }: T) => IMAGE_TYPES.includes(type.toLowerCase()) || IMAGE_NAMES.test(name);
+  const used = already.reduce((sum, { size }) => sum + size, 0);
+  const others = files.filter((file) => !isImage(file));
+  const { fits, tooBig } = partitionBySizeLimit(files.filter(isImage), used, MAX_IMAGES_TO_PDF_BYTES);
+  const room = Math.max(0, MAX_IMAGE_COUNT - already.length);
+  const names = (list: readonly T[]) => list.map((file) => file.name).join(", ");
+  const problems: string[] = [];
+  if (others.length > 0) {
+    const are = others.length === 1 ? "is not an image this tool can use, so it was" : "are not images this tool can use, so they were";
+    problems.push(`${names(others)} ${are} not added. Choose JPG, PNG, WebP, GIF, BMP or AVIF files.`);
+  }
+  if (tooBig.length > 0) {
+    problems.push(
+      `${names(tooBig)} ${tooBig.length === 1 ? "was" : "were"} not added: the images together would be over ${formatFileSize(MAX_IMAGES_TO_PDF_BYTES)}, the most this tool can hold in a browser tab. Make several PDFs, then merge them.`,
+    );
+  }
+  if (fits.length > room) {
+    problems.push(`Only ${MAX_IMAGE_COUNT} images fit in one go, so ${fits.length - room} were not added. Make several PDFs, then merge them.`);
+  }
+  return { fits: fits.slice(0, room), error: problems.length > 0 ? problems.join(" ") : null };
+}
+
 /** Largest file the extract tool accepts. pdf.js holds the whole input in memory; same budget as the other tools. */
 export const MAX_EXTRACT_BYTES = 300 * 1024 * 1024;
 

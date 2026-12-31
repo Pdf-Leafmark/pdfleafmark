@@ -43,7 +43,7 @@ export default function MergePdfPage() {
       promise="Combine PDFs in the order you want. Your files never leave your browser."
       steps={STEPS}
       faqs={FAQS}
-      related={["split-pdf", "organize-pdf", "compress-pdf"]}
+      related={["split-pdf", "organize-pdf", "images-to-pdf"]}
       howToHeading="How to merge PDF files"
       faqHeading="Frequently asked questions about merging PDFs"
     >

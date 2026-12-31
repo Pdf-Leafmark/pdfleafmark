@@ -7,10 +7,9 @@ import { SinglePdfTool } from "@/components/tool/single-pdf-tool";
 import { ProgressPanel } from "@/components/tool/status-panels";
 import { usePagePreviews } from "@/components/tool/use-page-previews";
 import { Button } from "@/components/ui/button";
+import { maxPixels } from "@/lib/browser/canvas-limit";
 import { MAX_IMAGES_BYTES, pickOnePdf } from "@/lib/files";
 import {
-  MAX_PIXELS_COMPUTER,
-  MAX_PIXELS_PHONE,
   PRESET_DPI,
   imageNames,
   longImageName,
@@ -30,9 +29,6 @@ const PREVIEW_WIDTH = 260;
 const MANY_PIXELS = 10;
 
 const pagesText = (n: number) => `${n} ${n === 1 ? "page" : "pages"}`;
-
-/** Phones and tablets, which can't make images as large as computers can. */
-const maxPixels = () => (window.matchMedia("(pointer: coarse)").matches ? MAX_PIXELS_PHONE : MAX_PIXELS_COMPUTER);
 
 /** What went wrong and what to do next. */
 function failureMessage(reason: string): string {

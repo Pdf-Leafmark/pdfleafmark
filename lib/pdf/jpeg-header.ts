@@ -69,3 +69,109 @@ export function stripJpegProfile(bytes: Uint8Array): Uint8Array {
   }
   return out;
 }
+
+/** How the raw picture has to be turned or mirrored to look right, as EXIF numbers it. 1 is upright. */
+export type ExifOrientation = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+
+export interface JpegPhoto extends JpegHeader {
+  /** Bits for each colour of a pixel. PDF can only hold 8. */
+  bits: number;
+  orientation: ExifOrientation;
+  /** ICC colour profile, or null if there is none that fits. */
+  profile: Uint8Array | null;
+  /** The JPEG with the same picture data, but without details such as where the photo was taken. */
+  data: Uint8Array;
+}
+
+const APP0 = 0xe0;
+const EXIF = 0xe1;
+const ICC = 0xe2;
+const ADOBE = 0xee;
+const COMMENT = 0xfe;
+
+/** Details about the photo. The Adobe segment says how the colours are stored, so it stays. */
+const isDetail = (marker: number) => marker === COMMENT || (marker > APP0 && marker <= 0xef && marker !== ADOBE);
+
+const textAt = (bytes: Uint8Array, start: number, length: number) => String.fromCharCode(...bytes.subarray(start, start + length));
+
+/**
+ * Reads a photo to put it in a PDF. PDF viewers ignore the orientation and the colour profile inside a
+ * JPEG, so they are given separately. Null if the bytes are not a JPEG that can be read.
+ */
+export function readJpegPhoto(bytes: Uint8Array): JpegPhoto | null {
+  const segments = readSegments(bytes);
+  const header = readJpegHeader(bytes);
+  const scan = segments?.at(-1);
+  const frame = segments?.find(({ marker }) => isFrame(marker));
+  if (!segments || !header || !scan || !frame) return null;
+
+  const kept = segments.filter(({ marker }) => !isDetail(marker)).map(({ start, end }) => bytes.subarray(start, end));
+  const parts = [bytes.subarray(0, 2), ...kept, bytes.subarray(scan.end, pictureEnd(bytes, scan.end))];
+  const data = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
+  let to = 0;
+  for (const part of parts) {
+    data.set(part, to);
+    to += part.length;
+  }
+  return {
+    ...header,
+    bits: bytes[frame.start + 4],
+    orientation: readOrientation(bytes, segments),
+    profile: readProfile(bytes, segments, header.channels),
+    data,
+  };
+}
+
+/** Where the picture ends. Phones add more pictures after it, with details of their own. */
+function pictureEnd(bytes: Uint8Array, from: number): number {
+  let at = from;
+  while (at + 1 < bytes.length) {
+    const next = bytes[at + 1];
+    if (bytes[at] !== 0xff) at += 1;
+    else if (next === 0xd9) return at + 2;
+    else if (next === 0xff) at += 1;
+    // Not markers with a length: a plain 0xff in the picture data, and restart markers.
+    else if (next === 0 || (next >= 0xd0 && next <= 0xd7)) at += 2;
+    // Pictures that load in steps have more segments between the steps.
+    else at += 2 + bytes[at + 2] * 256 + bytes[at + 3];
+  }
+  return bytes.length;
+}
+
+function readOrientation(bytes: Uint8Array, segments: readonly Segment[]): ExifOrientation {
+  const segment = segments.find(({ marker, start }) => marker === EXIF && textAt(bytes, start + 4, 6) === "Exif\0\0");
+  if (!segment) return 1;
+  const exif = bytes.subarray(segment.start + 10, segment.end);
+  const view = new DataView(exif.buffer, exif.byteOffset, exif.byteLength);
+  const little = textAt(exif, 0, 2) === "II";
+  if (exif.length < 8) return 1;
+  const list = view.getUint32(4, little);
+  if (list + 2 > exif.length) return 1;
+  const count = view.getUint16(list, little);
+  for (let i = 0; i < count; i++) {
+    const entry = list + 2 + i * 12;
+    if (entry + 12 > exif.length) break;
+    if (view.getUint16(entry, little) !== 0x0112) continue;
+    const value = view.getUint16(entry + 8, little);
+    return value >= 1 && value <= 8 ? (value as ExifOrientation) : 1;
+  }
+  return 1;
+}
+
+const ICC_NAME = "ICC_PROFILE\0";
+/** Name, number of this part, and number of parts. */
+const ICC_HEAD = ICC_NAME.length + 2;
+
+/** A large profile is split over several segments. */
+function readProfile(bytes: Uint8Array, segments: readonly Segment[], channels: number): Uint8Array | null {
+  const parts = segments
+    .filter(({ marker, start }) => marker === ICC && textAt(bytes, start + 4, ICC_NAME.length) === ICC_NAME)
+    .map(({ start, end }) => bytes.subarray(start + 4, end))
+    .sort((a, b) => a[ICC_NAME.length] - b[ICC_NAME.length]);
+  const complete = parts.every((part, i) => part[ICC_NAME.length] === i + 1 && part[ICC_NAME.length + 1] === parts.length);
+  if (parts.length === 0 || !complete) return null;
+  const profile = Uint8Array.from(parts.flatMap((part) => [...part.subarray(ICC_HEAD)]));
+  const space = textAt(profile, 16, 4);
+  const fits = (space === "RGB " && channels === 3) || (space === "GRAY" && channels === 1);
+  return fits && textAt(profile, 36, 4) === "acsp" ? profile : null;
+}

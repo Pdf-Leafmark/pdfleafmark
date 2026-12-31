@@ -60,6 +60,9 @@ export default function PrivacyPage() {
             how large the files are
           </li>
           <li>
+            for Images to PDF, that your browser could not open HEIC photos, and roughly how many, never which ones
+          </li>
+          <li>
             if it failed, the kind of problem (for example &quot;password protected&quot;, &quot;wrong
             password&quot;, &quot;out of memory&quot;, &quot;no text found&quot;, &quot;no form
             fields&quot; or &quot;can&apos;t be made smaller&quot;)
