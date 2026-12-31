@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { unzipSync } from "fflate";
 import { PDFDocument } from "pdf-lib";
 import { exifSegment, makePng, withSegments } from "../lib/pdf/test-fixtures";
-import { watchConsole } from "./fixtures";
+import { pickUpWithKeyboard, watchConsole } from "./fixtures";
 import { guardNetwork } from "./network-guard";
 
 type ImageFile = { name: string; mimeType: string; buffer: Buffer };
@@ -304,9 +304,7 @@ test.describe("Images to PDF", () => {
     await expect.poll(() => names(page)).toEqual(["a.jpg", "scan-10.jpg", "scan-2.jpg"]);
 
     const handle = button(page, "Drag to reorder a.jpg, position 1");
-    await handle.focus();
-    await page.keyboard.press("Space");
-    await expect(page.locator('[id^="DndLiveRegion"]')).toContainText("a.jpg");
+    await pickUpWithKeyboard(handle);
     await page.keyboard.press("ArrowRight");
     await expect(page.locator('[id^="DndLiveRegion"]')).toHaveText("a.jpg is over position 2 of 3.");
     await page.keyboard.press("Space");

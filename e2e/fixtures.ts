@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { PDFDocument, decodePDFRawStream, type PDFRawStream } from "pdf-lib";
 
 /** Logs CSP violations as console errors, and collects console errors. */
@@ -219,4 +219,14 @@ export async function holdPreviews(page: Page) {
     };
   });
   return () => page.evaluate(() => void window.dispatchEvent(new Event("test:release-previews")));
+}
+
+/** Picks up a sortable item with the keyboard, and waits until the arrow keys can move it. */
+export async function pickUpWithKeyboard(handle: Locator) {
+  await handle.focus();
+  await handle.press("Space");
+  await expect(handle).toHaveAttribute("aria-pressed", "true");
+  await expect(handle.page().locator('[id^="DndLiveRegion"]')).toContainText("is over position");
+  // dnd-kit starts to listen for arrow keys in a timer, and loses keys pressed before that. This timer runs after it.
+  await handle.evaluate(() => new Promise((resolve) => setTimeout(resolve)));
 }

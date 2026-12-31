@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { PDFDocument, type PDFRawStream } from "pdf-lib";
-import { corruptPdfFile, pdfFile, watchConsole } from "./fixtures";
+import { corruptPdfFile, pdfFile, pickUpWithKeyboard, watchConsole } from "./fixtures";
 import { guardNetwork } from "./network-guard";
 
 /** Opens the organize tool with a PDF of `pages` pages labelled "DOC p1", "DOC p2", ... */
@@ -197,9 +197,7 @@ test.describe("organize: editing pages", () => {
   test("keyboard drag with the handle", async ({ page }) => {
     await openDoc(page, 3);
     const handle = button(page, "Drag to reorder page 1, position 1");
-    await handle.focus();
-    await page.keyboard.press("Space");
-    await expect(handle).toHaveAttribute("aria-pressed", "true");
+    await pickUpWithKeyboard(handle);
     // Arrow keys move in two dimensions; one step right works whether the grid has 2 or 5 columns.
     await page.keyboard.press("ArrowRight");
     await expect(dragStatus(page)).toHaveText("Page 1 is over position 2 of 3.");
