@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode, type Ref } from "react";
 import { ChevronDown } from "lucide-react";
 import { ColorField, FIELD } from "@/components/tool/color-field";
 import { RadioPills } from "@/components/tool/radio-pills";
@@ -146,6 +146,12 @@ interface SectionFieldsProps extends Pick<SectionCardProps, "section" | "errors"
 
 function SectionFields({ section, errors, onChange, focusPages, pagesHelp }: SectionFieldsProps) {
   const id = useId();
+  const pagesInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (focusPages) pagesInput.current?.focus();
+  }, [focusPages]);
+
   return (
     <>
       <TextField
@@ -155,7 +161,7 @@ function SectionFields({ section, errors, onChange, focusPages, pagesHelp }: Sec
         error={errors.pages}
         help={pagesHelp}
         placeholder="For example 5-10"
-        autoFocus={focusPages}
+        inputRef={pagesInput}
       />
       <div>
         <div className="grid grid-cols-2 gap-3">
@@ -260,10 +266,10 @@ interface TextFieldProps {
   help: ReactNode;
   placeholder?: string;
   maxLength?: number;
-  autoFocus?: boolean;
+  inputRef?: Ref<HTMLInputElement>;
 }
 
-function TextField({ label, value, onChange, error, help, placeholder, maxLength, autoFocus }: TextFieldProps) {
+function TextField({ label, value, onChange, error, help, placeholder, maxLength, inputRef }: TextFieldProps) {
   const id = useId();
   return (
     <div className="flex flex-col gap-1.5">
@@ -271,12 +277,12 @@ function TextField({ label, value, onChange, error, help, placeholder, maxLength
         {label}
       </label>
       <input
+        ref={inputRef}
         id={id}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         maxLength={maxLength}
-        autoFocus={autoFocus}
         autoComplete="off"
         spellCheck={false}
         aria-invalid={error !== undefined}

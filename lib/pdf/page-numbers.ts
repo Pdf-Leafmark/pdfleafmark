@@ -114,7 +114,7 @@ function pageUnit(page: PDFPage): number {
 }
 
 const rgb = (hex: string): [number, number, number] =>
-  [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];
+  [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];
 
 function writeLabel(
   page: PDFPage,
